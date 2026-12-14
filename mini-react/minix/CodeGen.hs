@@ -20,7 +20,10 @@ factory = "MiniReact.createElement"
 -- MiniReact.createElement(型, props, 子...)
 genNode :: Node -> String
 genNode (Element name attrs children) =
-  factory ++ "(" ++ intercalate ", " (genType name : genProps attrs : mapMaybe genChild children) ++ ")"
+  factory 
+  ++ "(" 
+  ++ commaJoin (genType name : genProps attrs : mapMaybe genChild children)
+  ++ ")"
 
 -- 小文字で始まるタグは文字列（"div"）、大文字はコンポーネント（変数 Foo）
 genType :: String -> String
@@ -29,7 +32,7 @@ genType name = jsString name
 
 genProps :: [Attr] -> String
 genProps [] = "null"
-genProps attrs = "{ " ++ intercalate ", " (map genAttr attrs) ++ " }"
+genProps attrs = "{ " ++ commaJoin (map genAttr attrs) ++ " }"
   where
     genAttr (Attr k v) = jsString k ++ ": " ++ genValue v
     genValue (AttrString s) = jsString s
@@ -70,6 +73,10 @@ jsString s = "\"" ++ concatMap esc s ++ "\""
     esc '\\' = "\\\\"
     esc '\n' = "\\n"
     esc c    = [c]
+
+-- カンマでつなぐ（Python の ", ".join(xs)）
+commaJoin :: [String] -> String
+commaJoin = intercalate ", "
 
 trim :: String -> String
 trim = dropWhileEnd isSpace . dropWhile isSpace
