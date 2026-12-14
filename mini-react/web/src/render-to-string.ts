@@ -21,6 +21,8 @@ function renderAttrs(props: Props): string {
   let out = "";
   for (const [key, value] of Object.entries(props)) {
     if (key === "children") continue;
+
+    // classNameとhtmlForだけclassとforに変換
     const name = ATTR_NAMES[key] ?? key;
     out += ` ${name}="${value}"`;
   }
