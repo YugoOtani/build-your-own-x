@@ -17,8 +17,11 @@
     /* Linting */
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+
+    /* Mini React */
+    "jsx": "react",                          // JSX を関数呼び出しに変換する方式
+    "jsxFactory": "MiniReact.createElement" 
   },
   "include": ["src"]
 }
