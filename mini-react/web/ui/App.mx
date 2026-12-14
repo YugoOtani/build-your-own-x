@@ -1,4 +1,4 @@
-import * as MiniReact from "../mini-react";
+import * as MiniReact from "../src/mini-react";
 
 const items = ["りんご", "みかん"];
 

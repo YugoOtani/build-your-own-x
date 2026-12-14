@@ -1,4 +1,4 @@
-import { app } from "./gen/App";
+import { app } from "../ui/App.mx";
 
 // まだ render がないので、できた木をそのまま表示する
 const pre = document.createElement("pre");
