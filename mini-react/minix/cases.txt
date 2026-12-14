@@ -1,0 +1,118 @@
+=== 普通のコード
+const a = { b: { c: 1 } };
+--- same
+
+=== 割り算（/ がコメントの開始と誤認されない）
+const x = a / b;
+--- same
+
+=== 文字列の中の jsx{
+const s = "jsx{";
+--- same
+
+=== エスケープを含む文字列
+const s = "a\"jsx{";
+--- same
+
+=== 行コメントの中
+// jsx{ ではない
+const a = 1;
+--- same
+
+=== ブロックコメントの中
+/* jsx{ */ const a = 1;
+--- same
+
+=== テンプレートの中
+const t = `x ${ ({ a: 1 }).a } jsx{`;
+--- same
+
+=== 似た名前の識別子
+const myjsx = 1; const jsxFoo = 2;
+--- same
+
+
+=== 閉じていない文字列
+const s = "abc;
+--- error
+1行目: 文字列が閉じていません
+
+# JSX の変換
+
+=== 子のない要素
+const e = jsx{ <br/> };
+--- output
+const e = MiniReact.createElement("br", null);
+
+=== テキストの子
+const e = jsx{ <p>hi</p> };
+--- output
+const e = MiniReact.createElement("p", null, "hi");
+
+=== 属性（文字列・式・値なし）
+const e = jsx{ <input type="text" value={name} disabled /> };
+--- output
+const e = MiniReact.createElement("input", { "type": "text", "value": name, "disabled": true });
+
+=== 入れ子の要素とテキストの空白
+const e = jsx{
+  <div id="app">
+    <h1>Hello</h1>
+    <p>count: {count}</p>
+  </div>
+};
+--- output
+const e = MiniReact.createElement("div", { "id": "app" }, MiniReact.createElement("h1", null, "Hello"), MiniReact.createElement("p", null, "count: ", count));
+
+=== 複数行のテキストは空白1つでつながる
+const e = jsx{
+  <p>
+    one
+    two
+  </p>
+};
+--- output
+const e = MiniReact.createElement("p", null, "one two");
+
+=== イベントハンドラ（式の中の括弧や文字列）
+const e = jsx{ <button onClick={() => { alert("}"); }}>押す</button> };
+--- output
+const e = MiniReact.createElement("button", { "onClick": () => { alert("}"); } }, "押す");
+
+=== 埋め込み式の中の jsx{（入れ子の変換）
+const e = jsx{ <ul>{items.map((x) => jsx{ <li>{x}</li> })}</ul> };
+--- output
+const e = MiniReact.createElement("ul", null, items.map((x) => MiniReact.createElement("li", null, x)));
+
+=== テンプレートリテラルの中の jsx{
+const s = `${ show(jsx{ <b>x</b> }) }`;
+--- output
+const s = `${ show(MiniReact.createElement("b", null, "x")) }`;
+
+=== 大文字のタグはコンポーネント
+const e = jsx{ <Counter start={1} /> };
+--- output
+const e = MiniReact.createElement(Counter, { "start": 1 });
+
+=== 文字列のエスケープ
+const e = jsx{ <p title="say &quot;hi&quot;">a "quote" and \ backslash</p> };
+--- output
+const e = MiniReact.createElement("p", { "title": "say &quot;hi&quot;" }, "a \"quote\" and \\ backslash");
+
+=== 空の埋め込み式は消え、コメントだけの式はコメントとして残る
+const e = jsx{ <p>{/* コメント */}{}</p> };
+--- output
+const e = MiniReact.createElement("p", null, /* コメント */);
+
+=== 閉じタグの不一致
+const e = jsx{
+  <div>
+    <p>hi</div>
+};
+--- error
+3行目: <p> の閉じタグが </div> になっています
+
+=== 要素が2つある
+const e = jsx{ <p>a</p><p>b</p> };
+--- error
+1行目: jsx{ の中に要素は1つだけ書けます（最後に } が必要です）
