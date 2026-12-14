@@ -24,7 +24,16 @@ function renderAttrs(props: Props): string {
 
     // classNameとhtmlForだけclassとforに変換
     const name = ATTR_NAMES[key] ?? key;
-    out += ` ${name}="${value}"`;
+    out += ` ${name}="${escapeHtml(String(value))}"`;
   }
   return out;
+}
+
+// XSS対策：HTML で特別な意味を持つ文字を文字参照にする（& を最初に）
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
