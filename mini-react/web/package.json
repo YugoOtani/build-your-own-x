@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "sh gen.sh && tsc && vite build",
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
     "typescript": "~7.0.2",
     "vite": "^8.4.3"

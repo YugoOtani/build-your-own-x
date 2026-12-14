@@ -1,0 +1,12 @@
+import * as MiniReact from "../mini-react";
+
+const items = ["りんご", "みかん"];
+
+export const app = jsx{
+  <div id="app">
+    <h1 className="title">Hello minix</h1>
+    <ul>
+      {items.map((x) => jsx{ <li>{x}</li> })}
+    </ul>
+  </div>
+};
