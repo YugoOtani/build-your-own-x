@@ -1,30 +1,64 @@
 import type { MiniElement, Props } from "./mini-react";
 
+/**
+ * .mx.tsファイルが出力するオブジェクト(MiniElement)をHTMLに変換するモジュール
+ * 基本的には同じ構造(S式)なので一対一変換できるが、属性の扱いなどコーナーケースがいくつかある
+ * コーナーケースは無視して本質的な処理の部分だけ読んでもよい(★をつけている場所)
+ */
+
 // props の名前（DOM プロパティ名）→ HTML の属性名
 const ATTR_NAMES: Record<string, string> = {
   className: "class",
   htmlFor: "for",
 };
 
+// 閉じタグを持たない要素（void 要素）
+const VOID_ELEMENTS = new Set([
+  "area", "base", "br", "col", "embed", "hr", "img", "input",
+  "link", "meta", "source", "track", "wbr",
+]);
+
 export function renderToString(el: MiniElement): string {
-  // テキスト：中身の文字列をそのまま返す
+  // ★ テキスト：中身の文字列をそのまま返す
   if (el.type === "TEXT_ELEMENT") {
     return el.props.nodeValue;
   }
-  // 要素：子を再帰で文字列にしてつなぎ、タグで挟む
+  // voidエレメント(<br>など)は開きタグのみ
+  if (VOID_ELEMENTS.has(el.type)) {
+    return `<${el.type}${renderAttrs(el.props)}>`;
+  }
+  // ★ 子を再帰で文字列にしてつなぎ、タグで挟む
   const children = el.props.children.map(renderToString).join("");
   return `<${el.type}${renderAttrs(el.props)}>${children}</${el.type}>`;
 }
 
-// children 以外の props を「 名前="値"」の並びにする
+// propsを属性の文字列にする
+//   例: { id: "a", disabled: true, onClick: f, children: [...] }
+//     → ' id="a" disabled'
+// 各属性の前に半角スペースを付けるので、`<${type}${renderAttrs(props)}>` とそのままつなげられる
 function renderAttrs(props: Props): string {
   let out = "";
   for (const [key, value] of Object.entries(props)) {
+    // children は属性ではなく子要素なので、ここでは書かない
     if (key === "children") continue;
 
-    // classNameとhtmlForだけclassとforに変換
+    // null / undefined / false は「属性なし」として扱い、何も書かない
+    //   例: disabled={false} → 属性を付けない（disabled="false" と書くと有効になってしまう）
+    if (value === null || value === undefined || value === false) continue;
+
+    // 関数（onClick などのイベントハンドラ）は文字列にできないので書かない
+    if (typeof value === "function") continue;
+
+    // HTML の属性名に直す（className → class、htmlFor → for。それ以外はそのまま）
     const name = ATTR_NAMES[key] ?? key;
-    out += ` ${name}="${escapeHtml(String(value))}"`;
+
+    if (value === true) {
+      // true は値なしの属性にする　例: disabled={true} → disabled
+      out += ` ${name}`;
+    } else {
+      // ★ それ以外は文字列にして、エスケープしてから "" で囲む　例: id="a"
+      out += ` ${name}="${escapeHtml(String(value))}"`;
+    }
   }
   return out;
 }
