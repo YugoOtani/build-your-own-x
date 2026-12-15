@@ -1,8 +1,8 @@
 import type { MiniElement, Props } from "./mini-react";
 
 // el から DOM を作り、container の末尾に足す
-export function render(el: MiniElement, container: Node): void {
-  container.appendChild(createDom(el));
+export function render(el: MiniElement, container: Element): void {
+  container.replaceChildren(createDom(el)); 
 }
 
 function createDom(el: MiniElement): Node {

@@ -1,22 +1,22 @@
-import { app } from "../ui/App.mx";
-import type { MiniElement } from "./mini-react";
+import { pageView, type Actions, type State } from "../ui/Page.mx";
 import { render } from "./render";
-
-// class が効いているかを見るための CSS（ステップ2と同じ）
-const style = document.createElement("style");
-style.textContent = ".title { color: tomato; }";
-document.head.append(style);
 
 const root = document.getElementById("root")!;
 
-// el を自分用の div に render し、その下に答え合わせを出す
-function show(el: MiniElement) {
-  const container = document.createElement("div");
-  const pre = document.createElement("pre");
-  root.append(container, pre);
+// 状態
+const state: State = { count: 0 };
 
-  render(el, container);
-
+// 状態から木を作り直して描画する
+function update() {
+  render(pageView(state, actions), root);
 }
 
-show(app);
+// 操作：状態を変えたら update を呼ぶ
+const actions: Actions = {
+  increment() {
+    state.count++;
+    update();
+  },
+};
+
+update();  // 最初の描画
