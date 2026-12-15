@@ -1,19 +1,22 @@
 import { app } from "../ui/App.mx";
-import { renderToString } from "./render-to-string";
+import type { MiniElement } from "./mini-react";
+import { render } from "./render";
 
-const html = renderToString(app);
-
-// 1. HTML として解釈させて表示する（SSR で届いた HTML を表示するのと同じ）
-const view = document.createElement("div");
-view.innerHTML = html;
-
-// 2. 文字列をそのまま表示する
-const pre = document.createElement("pre");
-pre.textContent = html;
-
-// class が効いているかを見るための CSS
+// class が効いているかを見るための CSS（ステップ2と同じ）
 const style = document.createElement("style");
 style.textContent = ".title { color: tomato; }";
-
 document.head.append(style);
-document.body.replaceChildren(view, document.createElement("hr"), pre);
+
+const root = document.getElementById("root")!;
+
+// el を自分用の div に render し、その下に答え合わせを出す
+function show(el: MiniElement) {
+  const container = document.createElement("div");
+  const pre = document.createElement("pre");
+  root.append(container, pre);
+
+  render(el, container);
+
+}
+
+show(app);
