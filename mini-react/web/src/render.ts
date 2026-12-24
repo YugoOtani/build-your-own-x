@@ -1,3 +1,4 @@
+import { appendChild, createDom, replaceContent } from "./dom";
 import type { MiniElement, Props } from "./mini-react";
 
 export type Fiber = {
@@ -11,19 +12,19 @@ export type Fiber = {
 
 let nextUnitOfWork: Fiber | null = null;
 
+let wipRoot: Fiber | null = null;
+
+let startedAt = 0;
+
 // renderは準備だけなのですぐ終わる
 export function render(el: MiniElement, container: Element): void {
   startRender(el, container);
   scheduleWork();
 }
 
-// 今の作業を始めた時刻（計測用。6-2）
-let startedAt = 0;
-
-export function startRender(el: MiniElement, container: Element): void {
+function startRender(el: MiniElement, container: Element): void {
   startedAt = performance.now();
-  container.replaceChildren();
-  nextUnitOfWork = {
+  wipRoot = {
     type: "ROOT",
     props: { children: [el] },
     dom: container,
@@ -31,6 +32,7 @@ export function startRender(el: MiniElement, container: Element): void {
     child: null,
     sibling: null
   };
+  nextUnitOfWork = wipRoot; 
 }
 
 // 1回に続けて作業する時間（ミリ秒）
@@ -43,9 +45,15 @@ function workLoop(): void {
   }
   if (nextUnitOfWork) {
     scheduleWork();
-  } else {
+  } else if (wipRoot) {
     console.log(`完了: ${(performance.now() - startedAt).toFixed(1)} ms`);
+    commitRoot(wipRoot);
+    wipRoot = null;
   }
+}
+
+function commitRoot(root: Fiber): void {
+  replaceContent(root.dom!, root.child!.dom!);
 }
 
 const channel = new MessageChannel();
@@ -62,17 +70,6 @@ function scheduleWork(): void {
   channel.port2.postMessage(null);
 }
 
-export function step(): void {
-  if (!nextUnitOfWork) {
-    console.log("作業なし");
-    return;
-  }
-  const fiber = nextUnitOfWork;
-  nextUnitOfWork = performUnitOfWork(fiber);
-  const next = nextUnitOfWork ? label(nextUnitOfWork) : "なし";
-  console.log(`処理: ${label(fiber)}（深さ ${depth(fiber)}）→ 次: ${next}`);
-}
-
 // Fiberを1つ処理し、次に処理するFiberを返す
 function performUnitOfWork(fiber: Fiber): Fiber | null {
   attachDom(fiber);
@@ -83,10 +80,10 @@ function performUnitOfWork(fiber: Fiber): Fiber | null {
 // 自分の DOM を作り、親の DOM に渡す
 function attachDom(fiber: Fiber): void {
   if (!fiber.dom) {
-    fiber.dom = createDom(fiber);
+    fiber.dom = createDom(fiber.type, fiber.props);
   }
-  if (fiber.parent) {
-    fiber.parent.dom!.appendChild(fiber.dom);
+  if (fiber.parent && fiber.parent.type !== "ROOT") {
+    appendChild(fiber.parent.dom!, fiber.dom);
   }
 }
 
@@ -121,44 +118,4 @@ function nextFiber(fiber: Fiber): Fiber | null {
     f = f.parent;
   }
   return null;  // ROOT まで戻った
-}
-
-function depth(fiber: Fiber): number {
-  let d = 0;
-  for (let f = fiber.parent; f; f = f.parent) d++;
-  return d;
-}
-
-function label(fiber: Fiber): string {
-  return fiber.type === "TEXT_ELEMENT"
-    ? JSON.stringify(fiber.props.nodeValue)
-    : `<${fiber.type}>`;
-}
-
-
-function createDom(fiber: Fiber): Node {
-  // テキスト：テキストノードにする（中身は最初から「文字」なのでエスケープ不要）
-  if (fiber.type === "TEXT_ELEMENT") {
-    return document.createTextNode(fiber.props.nodeValue);
-  }
-  // 要素：作って、props を付けて、子を再帰で DOM にして入れる
-  const dom = document.createElement(fiber.type);
-  setProps(dom, fiber.props);
-  return dom;
-}
-
-function setProps(dom: HTMLElement, props: Props): void {
-  for (const [key, value] of Object.entries(props)) {
-    if (key === "children") continue;
-    if (key.startsWith("on") && typeof value === "function") {
-      // イベント：onClick → "click"
-      dom.addEventListener(key.slice(2).toLowerCase(), value);
-    } else if (key in dom) {
-      // DOM プロパティにある名前：そのまま代入（className、htmlFor、checked など）
-      (dom as any)[key] = value;
-    } else if (value !== false && value !== null && value !== undefined) {
-      // プロパティにない名前（data-*、aria-* など）：HTML の属性として付ける
-      dom.setAttribute(key, value === true ? "" : String(value));
-    }
-  }
 }
