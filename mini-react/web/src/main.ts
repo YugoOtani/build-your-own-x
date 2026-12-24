@@ -30,6 +30,7 @@ function update() {
 const state: State = {
   count: 0,
   text: "",
+  big: false,  
   items: Array.from({ length: 20000 }, (_, i) => `項目 ${i}`),
 };
 
@@ -42,6 +43,14 @@ const actions: Actions = {
     state.text = text;
     update();
   },
+  removeItem() {
+    state.items = state.items.slice(0, -1);
+    update();
+  },
+  toggleBig() {
+    state.big = !state.big;
+    update();
+  }
 };
 
 update()
