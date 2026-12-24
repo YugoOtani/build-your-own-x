@@ -10,24 +10,39 @@ export type Actions = {
   toggleBig: () => void;
 };
 
-export function pageView(state: State, actions: Actions) {
+function Count({ count, big }: { count: number; big: boolean }) {
+  return big
+    ? jsx{ <h1>count: {count}</h1> }
+    : jsx{ <p>count: {count}</p> };
+}
+
+function NameInput({ text, setText }: { text: string; setText: (text: string) => void }) {
+  return jsx{
+    <p>
+      <input
+        value={text}
+        onInput={(e: Event) => setText((e.target as HTMLInputElement).value)} />
+    </p>
+  };
+}
+
+// 一覧の1行
+function Item({ text }: { text: string }) {
+  return jsx{ <li>{text}</li> };
+}
+
+// 画面全体
+export function Page({ state, actions }: { state: State; actions: Actions }) {
   return jsx{
     <div>
-      {state.big
-        ? jsx{ <h1>count: {state.count}</h1> }
-        : jsx{ <p>count: {state.count}</p> }}
+      <Count count={state.count} big={state.big} />
       <button onClick={actions.increment}>+1</button>
       <button onClick={actions.toggleBig}>大きさ</button>
       <button onClick={actions.removeItem}>1件消す</button>
-      <span>残り {state.items.length} 件（最後: {state.items[state.items.length - 1] ?? "なし"}）</span>
-      <p>
-        <input
-          value={state.text}
-          onInput={(e: Event) => actions.setText((e.target as HTMLInputElement).value)} />
-      </p>
+      <NameInput text={state.text} setText={actions.setText} />
       <p>こんにちは、{state.text}</p>
       <ul>
-        {state.items.map((x) => jsx{ <li>{x}</li> })}
+        {state.items.map((x) => jsx{ <Item text={x} /> })}
       </ul>
     </div>
   };

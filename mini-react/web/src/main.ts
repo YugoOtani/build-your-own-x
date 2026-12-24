@@ -1,5 +1,6 @@
-import { pageView, type Actions, type State } from "../ui/Page.mx";
+import { Page, type Actions, type State } from "../ui/Page.mx";
 import { render } from "./render";
+import { createElement } from "./mini-react";
 
 const root = document.getElementById("root")!;
 
@@ -23,7 +24,7 @@ requestAnimationFrame(tick);
 function update() {
   longest = 0;
   const start = performance.now();
-  render(pageView(state, actions), root);
+  render(createElement(Page, { state, actions }), root);
   console.log(`render: ${(performance.now() - start).toFixed(1)} ms`);
 }
 

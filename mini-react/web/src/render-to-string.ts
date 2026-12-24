@@ -19,6 +19,9 @@ const VOID_ELEMENTS = new Set([
 ]);
 
 export function renderToString(el: MiniElement): string {
+  if (typeof el.type === "function") {
+    return renderToString(el.type(el.props));
+  }
   // ★ テキスト：中身の文字列をそのまま返す
   if (el.type === "TEXT_ELEMENT") {
     return el.props.nodeValue;

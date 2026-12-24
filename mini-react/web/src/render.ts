@@ -1,8 +1,8 @@
-import { appendChild, createDom, insertBefore, propsChanged, removeChild, replaceContent, updateDom } from "./dom";
-import type { MiniElement, Props } from "./mini-react";
+import { appendChild, createDom, insertBefore, propsChanged, removeChild, updateDom } from "./dom";
+import type { Component, MiniElement, Props } from "./mini-react";
 
 export type Fiber = {
-  type: string;
+  type: string | Component;
   props: Props;
   dom: Node | null;
   parent: Fiber | null;
@@ -19,9 +19,9 @@ let startedAt = 0;
 
 let currentRoot: Fiber | null = null;
 
-let changed: Fiber[] = []
-
-let deleted: Fiber[] = [] // 消す Fiber (前回の木にだけあったもの)
+// 計算中に見つけた、画面に反映すること（どちらも、DOM を持つ Fiber だけを入れる）
+let changed: Fiber[] = []; // 追加か書き換えが要る Fiber（新しい木のもの）
+let deleted: Fiber[] = []; // 消す Fiber（前回の木にだけあったもの）
 
 // renderは準備だけなのですぐ終わる
 export function render(el: MiniElement, container: Element): void {
@@ -66,14 +66,15 @@ function workLoop(): void {
 
 function commitRoot(root: Fiber): void {
   console.log(`変更: ${changed.length} 件、削除: ${deleted.length} 件`);
-  for (const fiber of deleted) { 
-    removeChild(fiber.parent!.dom!, fiber.dom!);
+  for (const fiber of deleted) {
+    removeChild(domParent(fiber).dom!, fiber.dom!);
   }
   for (const fiber of changed) {
     if (fiber.alternate) {
       updateDom(fiber.dom!, fiber.alternate.props, fiber.props);
     } else {
-      insertBefore(fiber.parent!.dom!, fiber.dom!, nextDomOnPage(fiber));
+      // DOMを持たないfiber（関数コンポーネント）はchangedに入らないのでdomChildで辿らなくてOK
+      insertBefore(domParent(fiber).dom!, fiber.dom!, nextDomOnPage(fiber));
     }
   }
   changed = [];
@@ -82,11 +83,19 @@ function commitRoot(root: Fiber): void {
 }
 
 // 後ろの兄弟のうち、もう画面にある最初の DOM（なければ null）
+// たとえばpの子に関数コンポーネントfと通常のFiber n がある場合、
+// nと兄弟になるのはfではなくfの子になる
+// 内側のfor文のdomChildはnからfを探している
+// 外側のfor文はfからnを探している
 function nextDomOnPage(fiber: Fiber): Node | null {
-  for (let f = fiber.sibling; f; f = f.sibling) {
-    if (!isNew(f)) return f.dom; // f.alternateって書いてもここは同じ
+  for (let f = fiber; ; f = f.parent!) {
+    for (let s = f.sibling; s; s = s.sibling) {
+      const d = domChild(s); // 兄弟が関数コンポーネントなら、中の DOM を見る
+      if (!isNew(d)) return d.dom;
+    }
+    // 親が関数コンポーネントなら、親の後ろの兄弟も同じ DOM の親に並ぶので、上ってさがす
+    if (typeof f.parent!.type !== "function") return null;
   }
-  return null;
 }
 
 const channel = new MessageChannel();
@@ -110,11 +119,31 @@ function performUnitOfWork(fiber: Fiber): Fiber | null {
   return nextFiber(fiber);
 }
 
+function childElements(fiber: Fiber): MiniElement[] {
+  // 関数コンポーネントの場合は呼び出して初めて子が確定する
+  if (typeof fiber.type === "function" ) return [fiber.type(fiber.props)]; 
+  return fiber.props.children;
+}
+
+function domParent(fiber: Fiber): Fiber {
+  let f = fiber.parent!;
+  while (typeof f.type === "function") f = f.parent!;
+  return f;
+}
+
+// 自分から下にたどって、最初に見つかる DOM を持つ Fiber（自分が持っていれば自分）
+function domChild(fiber: Fiber): Fiber {
+  let f = fiber;
+  while (typeof f.type === "function") f = f.child!;  // 関数は要素を1つ返すので、子は必ず1つ
+  return f;
+}
+
 // children Props から子の Fiber を作る
 function makeChildFibers(fiber: Fiber): void {
   let prev: Fiber | null = null;
   let old: Fiber | null = fiber.alternate ? fiber.alternate.child : null; // 前回の自分の最初の子
-  for (const childEl of fiber.props.children) {
+  for (const childEl of childElements(fiber)) {
+    // 関数コンポーネントどうしの === は同じ関数かを比べる
     const same = old !== null && old.type === childEl.type;
     const dom = same ? old!.dom : null;
 
@@ -129,7 +158,9 @@ function makeChildFibers(fiber: Fiber): void {
     };
     if (old) {
       old.alternate = null; // 前々回の木がGCで回収されるよう切り離す
-      if (!same) deleted.push(old); // 前の子が存在して、いまと違う場合は消す
+      // 前の子が存在して、いまと違う場合は消す
+      // なくなったのが関数コンポーネントの場合、画面から外すのはその中のDOMなので、domChildで下りてから入れる
+      if (!same) deleted.push(domChild(old));
       old = old.sibling; // for文と同時に進むよう、次の兄弟に進める
     }
     if (prev === null) {
@@ -140,7 +171,7 @@ function makeChildFibers(fiber: Fiber): void {
     prev = newFiber;
   }
   // 前回の子が余ったら、消す
-  for (; old; old = old.sibling) deleted.push(old);
+  for (; old; old = old.sibling) deleted.push(domChild(old));
 }
 
 // 子 → 兄弟 → 親の兄弟 → 親の親の兄弟 → …
@@ -157,6 +188,7 @@ function nextFiber(fiber: Fiber): Fiber | null {
 // 自分の DOM を用意する。画面にある DOM には触らず、することを changed に書いておく
 function prepareDom(fiber: Fiber): void {
   if (fiber.type === "ROOT") return;
+  if (typeof fiber.type === "function") return; // Component: DOMを持たない
   if (fiber.alternate) {
     // 前回もあった：DOM は使い回す。props が違えば、commit で書き換える
     if (propsChanged(fiber.alternate.props, fiber.props)) changed.push(fiber);
@@ -164,8 +196,11 @@ function prepareDom(fiber: Fiber): void {
   }
   // 新しい: DOM を作る
   fiber.dom = createDom(fiber.type, fiber.props);
-  if (isNew(fiber.parent!)) {
-    appendChild(fiber.parent!.dom!, fiber.dom);  // 親もまだ画面にないので、今足してよい
+  const parent = domParent(fiber);
+  // 親が新しく作られた DOM なら、まだ画面に反映されてないので DOM ツリーに足す
+  // ただし親が関数コンポーネントの場合にはDOMツリーがないので、実際に足されるFiberを探してからそのFiberに聞く
+  if (isNew(parent)) {
+    appendChild(parent.dom!, fiber.dom);  // 親もまだ画面にないので、今足してよい
   } else {
     changed.push(fiber);                         // 親は画面にあるので、commit で入れる
   }

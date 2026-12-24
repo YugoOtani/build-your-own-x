@@ -1,8 +1,9 @@
 export type Props = { [key: string]: any; children: MiniElement[] };
-export type MiniElement = { type: string; props: Props };
+export type MiniElement = { type: string | Component; props: Props };
+export type Component = (props: any) => MiniElement;
 
 export function createElement(
-  type: string,
+  type: string | Component,
   props: Record<string, any> | null,
   ...children: any[]
 ): MiniElement {
