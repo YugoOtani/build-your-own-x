@@ -41,7 +41,10 @@ function startRender(el: MiniElement, container: Element): void {
     alternate: currentRoot
   };
   if (currentRoot) currentRoot.alternate = null; // GCで回収されるよう前々回の木を切り離す
-  nextUnitOfWork = wipRoot; 
+  // 途中で捨てた作業の分が残っていると、それまで反映してしまうので空にする
+  changed = [];
+  deleted = [];
+  nextUnitOfWork = wipRoot;
 }
 
 // 1回に続けて作業する時間（ミリ秒）
@@ -62,7 +65,7 @@ function workLoop(): void {
 }
 
 function commitRoot(root: Fiber): void {
-  console.log(`変更: ${changed.length} 件`);
+  console.log(`変更: ${changed.length} 件、削除: ${deleted.length} 件`);
   for (const fiber of deleted) { 
     removeChild(fiber.parent!.dom!, fiber.dom!);
   }
