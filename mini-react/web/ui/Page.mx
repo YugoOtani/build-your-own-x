@@ -1,5 +1,5 @@
 import * as MiniReact from "../src/mini-react";
-import { useState } from "../src/render";
+import { useState } from "../src/mini-react";
 
 // 数と、その操作
 function Count() {
@@ -49,7 +49,7 @@ function ItemList({ length }: { length: number }) {
   const [items, setItems] = useState(Array.from({ length }, (_, i) => `項目 ${i}`));
   return jsx{
     <section>
-      <button onClick={() => setItems(items.slice(0, -1))}>1件消す</button>
+      <button onClick={() => setItems((xs) => xs.slice(0, -1))}>1件消す</button>
       <ul>
         {items.map((x) => jsx{ <Item text={x} /> })}
       </ul>

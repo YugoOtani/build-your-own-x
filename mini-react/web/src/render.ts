@@ -1,5 +1,5 @@
 import { appendChild, createDom, insertBefore, propsChanged, removeChild, updateDom } from "./dom";
-import type { Component, MiniElement, Props } from "./mini-react";
+import { callComponent, type Component, type MiniElement, type Props, type SetState } from "./mini-react";
 
 export type Fiber = {
   type: string | Component;
@@ -133,15 +133,13 @@ function childElements(fiber: Fiber): MiniElement[] {
   if (typeof fiber.type === "function" ) {
     currentFiber = fiber;
     hookIndex = 0;
-    return [fiber.type(fiber.props)]; 
+    return [callComponent(fiber.type, fiber.props, useFiberState)]; 
   }
   return fiber.props.children;
 }
 
-// 次の値か、「今の値を受け取って次の値を返す関数」を渡す
-export type SetState<T> = (next: T | ((prev: T) => T)) => void;
-
-export function useState<T>(initial: T): [T, SetState<T>] {
+// useState の中身（ブラウザ用）。値を Fiber に置き、変えたら描画し直す
+function useFiberState<T>(initial: T): [T, SetState<T>] {
   const hooks = currentFiber!.hooks;
   const i = hookIndex++;
   if (i === hooks.length) hooks.push({ state: initial });  // 初めて呼ばれたときだけ作る

@@ -1,4 +1,4 @@
-import type { MiniElement, Props } from "./mini-react";
+import { callComponent, type MiniElement, type Props, type SetState } from "./mini-react";
 
 /**
  * .mx.tsファイルが出力するオブジェクト(MiniElement)をHTMLに変換するモジュール
@@ -20,7 +20,7 @@ const VOID_ELEMENTS = new Set([
 
 export function renderToString(el: MiniElement): string {
   if (typeof el.type === "function") {
-    return renderToString(el.type(el.props));
+    return renderToString(callComponent(el.type, el.props, useInitialState));
   }
   // ★ テキスト：中身の文字列をそのまま返す
   if (el.type === "TEXT_ELEMENT") {
@@ -33,6 +33,11 @@ export function renderToString(el: MiniElement): string {
   // ★ 子を再帰で文字列にしてつなぎ、タグで挟む
   const children = el.props.children.map(renderToString).join("");
   return `<${el.type}${renderAttrs(el.props)}>${children}</${el.type}>`;
+}
+
+// useState の中身（サーバー用）。1回しか描画しないので、最初の値を返すだけ
+function useInitialState<T>(initial: T): [T, SetState<T>] {
+  return [initial, () => {}];
 }
 
 // propsを属性の文字列にする
