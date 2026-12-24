@@ -9,7 +9,11 @@ export type Fiber = {
   child: Fiber | null;
   sibling: Fiber | null;
   alternate: Fiber | null; // 前回の画面で同じ場所にいたFiber. nullなら新しい要素
+  hooks: Hook[];
 }
+
+// 前回の Fiber から引き継がれる状態の入れ物。useStateで使う。
+export type Hook = { state: any };
 
 let nextUnitOfWork: Fiber | null = null;
 
@@ -38,7 +42,8 @@ function startRender(el: MiniElement, container: Element): void {
     parent: null,
     child: null,
     sibling: null,
-    alternate: currentRoot
+    alternate: currentRoot,
+    hooks: []
   };
   if (currentRoot) currentRoot.alternate = null; // GCで回収されるよう前々回の木を切り離す
   // 途中で捨てた作業の分が残っていると、それまで反映してしまうので空にする
@@ -73,7 +78,6 @@ function commitRoot(root: Fiber): void {
     if (fiber.alternate) {
       updateDom(fiber.dom!, fiber.alternate.props, fiber.props);
     } else {
-      // DOMを持たないfiber（関数コンポーネント）はchangedに入らないのでdomChildで辿らなくてOK
       insertBefore(domParent(fiber).dom!, fiber.dom!, nextDomOnPage(fiber));
     }
   }
@@ -119,10 +123,42 @@ function performUnitOfWork(fiber: Fiber): Fiber | null {
   return nextFiber(fiber);
 }
 
+// 今関数(コンポーネント)を呼んでいる Fiber
+let currentFiber: Fiber | null = null;
+
+let hookIndex = 0;
+
 function childElements(fiber: Fiber): MiniElement[] {
   // 関数コンポーネントの場合は呼び出して初めて子が確定する
-  if (typeof fiber.type === "function" ) return [fiber.type(fiber.props)]; 
+  if (typeof fiber.type === "function" ) {
+    currentFiber = fiber;
+    hookIndex = 0;
+    return [fiber.type(fiber.props)]; 
+  }
   return fiber.props.children;
+}
+
+// 次の値か、「今の値を受け取って次の値を返す関数」を渡す
+export type SetState<T> = (next: T | ((prev: T) => T)) => void;
+
+export function useState<T>(initial: T): [T, SetState<T>] {
+  const hooks = currentFiber!.hooks;
+  const i = hookIndex++;
+  if (i === hooks.length) hooks.push({ state: initial });  // 初めて呼ばれたときだけ作る
+  const hook = hooks[i];
+  const setState: SetState<T> = (next) => {
+    hook.state = typeof next === "function" 
+      ? (next as (prev: T) => T)(hook.state) 
+      : next;
+    rerender();
+  };
+  return [hook.state, setState];
+}
+
+// 今と同じ要素で、ROOT から描画し直す
+function rerender(): void {
+  const root = (wipRoot ?? currentRoot)!;
+  render(root.props.children[0], root.dom as Element);
 }
 
 function domParent(fiber: Fiber): Fiber {
@@ -146,6 +182,7 @@ function makeChildFibers(fiber: Fiber): void {
     // 関数コンポーネントどうしの === は同じ関数かを比べる
     const same = old !== null && old.type === childEl.type;
     const dom = same ? old!.dom : null;
+    const hooks = same ? old!.hooks : []
 
     const newFiber: Fiber = {
       type: childEl.type,
@@ -155,6 +192,7 @@ function makeChildFibers(fiber: Fiber): void {
       child: null,
       sibling: null,
       alternate: same ? old : null,
+      hooks
     };
     if (old) {
       old.alternate = null; // 前々回の木がGCで回収されるよう切り離す

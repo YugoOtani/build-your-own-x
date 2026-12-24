@@ -1,21 +1,23 @@
 import * as MiniReact from "../src/mini-react";
+import { useState } from "../src/render";
 
-// 画面に関係する値
-export type State = { count: number; text: string; items: string[]; big: boolean };
-
-export type Actions = {
-  increment: () => void;
-  setText: (text: string) => void;
-  removeItem: () => void;
-  toggleBig: () => void;
-};
-
-function Count({ count, big }: { count: number; big: boolean }) {
-  return big
-    ? jsx{ <h1>count: {count}</h1> }
-    : jsx{ <p>count: {count}</p> };
+// 数と、その操作
+function Count() {
+  const [count, setCount] = useState(0);
+  const [big, setBig] = useState(false);
+  return jsx{
+    <section>
+      {big
+        ? jsx{ <h1>count: {count}</h1> }
+        : jsx{ <p>count: {count}</p> }}
+      <button onClick={() => setCount((c) => c + 1)}>+1</button>
+      <button onClick={() => { setCount((c) => c + 1); setCount((c) => c + 1); setCount((c) => c + 1); }}>+3</button>
+      <button onClick={() => setBig((b) => !b)}>大きさ</button>
+    </section>
+  };
 }
 
+// 名前の入力欄（状態は持たず、親から受け取る）
 function NameInput({ text, setText }: { text: string; setText: (text: string) => void }) {
   return jsx{
     <p>
@@ -26,24 +28,43 @@ function NameInput({ text, setText }: { text: string; setText: (text: string) =>
   };
 }
 
+// 入力欄とあいさつ。両方が使うので、text はここに置く
+function Greeting() {
+  const [text, setText] = useState("");
+  return jsx{
+    <section>
+      <NameInput text={text} setText={setText} />
+      <p>こんにちは、{text}</p>
+    </section>
+  };
+}
+
 // 一覧の1行
 function Item({ text }: { text: string }) {
   return jsx{ <li>{text}</li> };
 }
 
+// 一覧と、その操作
+function ItemList({ length }: { length: number }) {
+  const [items, setItems] = useState(Array.from({ length }, (_, i) => `項目 ${i}`));
+  return jsx{
+    <section>
+      <button onClick={() => setItems(items.slice(0, -1))}>1件消す</button>
+      <ul>
+        {items.map((x) => jsx{ <Item text={x} /> })}
+      </ul>
+    </section>
+  };
+}
+
 // 画面全体
-export function Page({ state, actions }: { state: State; actions: Actions }) {
+export function Page() {
   return jsx{
     <div>
-      <Count count={state.count} big={state.big} />
-      <button onClick={actions.increment}>+1</button>
-      <button onClick={actions.toggleBig}>大きさ</button>
-      <button onClick={actions.removeItem}>1件消す</button>
-      <NameInput text={state.text} setText={actions.setText} />
-      <p>こんにちは、{state.text}</p>
-      <ul>
-        {state.items.map((x) => jsx{ <Item text={x} /> })}
-      </ul>
+      <Count />
+      <Count />
+      <Greeting />
+      <ItemList length={3} />
     </div>
   };
 }

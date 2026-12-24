@@ -1,10 +1,9 @@
-import { Page, type Actions, type State } from "../ui/Page.mx";
-import { render } from "./render";
+import { Page } from "../ui/Page.mx";
 import { createElement } from "./mini-react";
+import { render } from "./render";
 
 const root = document.getElementById("root")!;
 
-// 画面が描き直されるたびに、フレーム数と「描き直しの間隔の最大値」を表示する
 const clock = document.getElementById("clock")!;
 let frames = 0;
 let last = performance.now();
@@ -19,39 +18,7 @@ function tick(now: number) {
 }
 requestAnimationFrame(tick);
 
-// 状態から木を作り直して描画する
-// render後、workLoopが走る前にrenderが呼ばれたら、新しいpageViewがsetされてそれをもとに更新される
-function update() {
-  longest = 0;
-  const start = performance.now();
-  render(createElement(Page, { state, actions }), root);
-  console.log(`render: ${(performance.now() - start).toFixed(1)} ms`);
-}
+// クリックのたびに、最大値を測り直す
+root.addEventListener("click", () => { longest = 0; });
 
-const state: State = {
-  count: 0,
-  text: "",
-  big: false,  
-  items: Array.from({ length: 20000 }, (_, i) => `項目 ${i}`),
-};
-
-const actions: Actions = {
-  increment() {
-    state.count++;
-    update();
-  },
-  setText(text) {
-    state.text = text;
-    update();
-  },
-  removeItem() {
-    state.items = state.items.slice(0, -1);
-    update();
-  },
-  toggleBig() {
-    state.big = !state.big;
-    update();
-  }
-};
-
-update()
+render(createElement(Page, null), root);
