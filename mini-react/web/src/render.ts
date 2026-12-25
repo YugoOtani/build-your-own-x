@@ -3,6 +3,8 @@ import { callComponent, type Component, type MiniElement, type Props, type SetSt
 
 export type Fiber = {
   type: string | Component;
+  key: string | null;
+  index: number;
   props: Props;
   dom: Node | null;
   parent: Fiber | null;
@@ -10,6 +12,7 @@ export type Fiber = {
   sibling: Fiber | null;
   alternate: Fiber | null; // 前回の画面で同じ場所にいたFiber. nullなら新しい要素
   hooks: Hook[];
+  moved: boolean; // もとからあるFiberで順番が入れ替わっているかどうか
 }
 
 // 前回の Fiber から引き継がれる状態の入れ物。useStateで使う。
@@ -37,13 +40,16 @@ function startRender(el: MiniElement, container: Element): void {
   startedAt = performance.now();
   wipRoot = {
     type: "ROOT",
+    key: null,
+    index: 0,
     props: { children: [el] },
     dom: container,
     parent: null,
     child: null,
     sibling: null,
     alternate: currentRoot,
-    hooks: []
+    hooks: [],
+    moved: false,
   };
   if (currentRoot) currentRoot.alternate = null; // GCで回収されるよう前々回の木を切り離す
   // 途中で捨てた作業の分が残っていると、それまで反映してしまうので空にする
@@ -77,8 +83,9 @@ function commitRoot(root: Fiber): void {
   for (const fiber of changed) {
     if (fiber.alternate) {
       updateDom(fiber.dom!, fiber.alternate.props, fiber.props);
-    } else {
-      insertBefore(domParent(fiber).dom!, fiber.dom!, nextDomOnPage(fiber));
+    } 
+    if (!isPlaced(fiber)) {
+      insertBefore(domParent(fiber).dom!, fiber.dom!, nextPlacedDomOnPage(fiber));
     }
   }
   changed = [];
@@ -91,11 +98,11 @@ function commitRoot(root: Fiber): void {
 // nと兄弟になるのはfではなくfの子になる
 // 内側のfor文のdomChildはnからfを探している
 // 外側のfor文はfからnを探している
-function nextDomOnPage(fiber: Fiber): Node | null {
+function nextPlacedDomOnPage(fiber: Fiber): Node | null {
   for (let f = fiber; ; f = f.parent!) {
     for (let s = f.sibling; s; s = s.sibling) {
       const d = domChild(s); // 兄弟が関数コンポーネントなら、中の DOM を見る
-      if (!isNew(d)) return d.dom;
+      if (isPlaced(d)) return d.dom;
     }
     // 親が関数コンポーネントなら、親の後ろの兄弟も同じ DOM の親に並ぶので、上ってさがす
     if (typeof f.parent!.type !== "function") return null;
@@ -172,42 +179,95 @@ function domChild(fiber: Fiber): Fiber {
   return f;
 }
 
-// children Props から子の Fiber を作る
-function makeChildFibers(fiber: Fiber): void {
-  let prev: Fiber | null = null;
-  let old: Fiber | null = fiber.alternate ? fiber.alternate.child : null; // 前回の自分の最初の子
-  for (const childEl of childElements(fiber)) {
-    // 関数コンポーネントどうしの === は同じ関数かを比べる
-    const same = old !== null && old.type === childEl.type;
-    const dom = same ? old!.dom : null;
-    const hooks = same ? old!.hooks : []
+// 今回の子1つ分の行
+type NewChild = {
+  el: MiniElement;     // 今回の要素
+  old: Fiber | null;   // 引き継ぐ前回の Fiber（null なら新しい子）
+  moved: boolean;      // 引き継ぐ DOM を動かすか
+};
 
-    const newFiber: Fiber = {
-      type: childEl.type,
-      props: childEl.props,
-      dom,
-      parent: fiber,
-      child: null,
-      sibling: null,
-      alternate: same ? old : null,
-      hooks
-    };
-    if (old) {
-      old.alternate = null; // 前々回の木がGCで回収されるよう切り離す
-      // 前の子が存在して、いまと違う場合は消す
-      // なくなったのが関数コンポーネントの場合、画面から外すのはその中のDOMなので、domChildで下りてから入れる
-      if (!same) deleted.push(domChild(old));
-      old = old.sibling; // for文と同時に進むよう、次の兄弟に進める
+// 前回の子1つ分の行
+type OldChild = {
+  fiber: Fiber;        // 前回の Fiber
+  used: boolean;       // 今回の子に引き継がれたか（false なら消す）
+};
+
+// 子の Fiber を作る
+function makeChildFibers(parent: Fiber): void {
+  const news: NewChild[] = childElements(parent).map((el) => ({ el, old: null, moved: false }));
+  const olds: OldChild[] = childrenOf(parent.alternate).map((fiber) => ({ fiber, used: false }));
+
+  matchChildren(news, olds);
+  markMoved(parent, news);
+
+  linkChildren(parent, news.map((n, i) => createFiber(n, i, parent)));
+  for (const o of olds) if (!o.used) deleted.push(domChild(o.fiber));
+  for (const o of olds) o.fiber.alternate = null;  // 前々回の木を切り離す
+}
+
+// 自分より前に、「前回自分より後ろにいた子」がいれば、動かす
+function markMoved(parent: Fiber, news: NewChild[]): void {
+  // 親が関数コンポーネントでmovedなら子もmoved
+  // 子を展開してから調べる方法もあるが、Fiberを上から少しずつ処理する思想に合わないのでやらない
+  const parentMoved = typeof parent.type === "function" && parent.moved;
+  if (parentMoved) {
+    for (const n of news) {
+      if (n.old) n.moved = true;
     }
-    if (prev === null) {
-      fiber.child = newFiber;   // 最初の子
-    } else {
-      prev.sibling = newFiber;  // 2番目以降は、1つ前の子の兄弟
-    }
-    prev = newFiber;
+    return;
   }
-  // 前回の子が余ったら、消す
-  for (; old; old = old.sibling) deleted.push(domChild(old));
+
+  let maxIndex = -1;
+  for (const n of news) {
+    if (n.old) {
+      if (n.old.index < maxIndex) {
+        n.moved = true;
+      } else {
+        maxIndex = n.old.index
+      } 
+    }   
+  }
+}
+
+// keyと type が同じものどうしを結び付ける
+function matchChildren(news: NewChild[], olds: OldChild[]): void {
+  const oldsByKey = new Map(olds.map((o, i) => [o.fiber.key ?? i, o] as const));
+  for (const [i, n] of news.entries()) {
+    const o = oldsByKey.get(n.el.key ?? i);
+    if (o && !o.used && o.fiber.type === n.el.type) {
+      n.old = o.fiber;
+      o.used = true;
+    }
+  }
+}
+
+function createFiber({ el, old, moved }: NewChild, index: number, parent: Fiber): Fiber {
+  return {
+    type: el.type,
+    key: el.key,
+    props: el.props,
+    dom: old ? old.dom : null,
+    parent,
+    child: null,
+    sibling: null,
+    index,
+    moved,
+    alternate: old,
+    hooks: old ? old.hooks : [],
+  };
+}
+
+// 子の Fiber を、配列にして返す
+function childrenOf(fiber: Fiber | null): Fiber[] {
+  const children: Fiber[] = [];
+  for (let f = fiber?.child ?? null; f; f = f.sibling) children.push(f);
+  return children;
+}
+
+// 子の Fiber を、child と sibling でつなぐ
+function linkChildren(parent: Fiber, children: Fiber[]): void {
+  parent.child = children[0] ?? null;
+  children.forEach((f, i) => { f.sibling = children[i + 1] ?? null; });
 }
 
 // 子 → 兄弟 → 親の兄弟 → 親の親の兄弟 → …
@@ -227,7 +287,8 @@ function prepareDom(fiber: Fiber): void {
   if (typeof fiber.type === "function") return; // Component: DOMを持たない
   if (fiber.alternate) {
     // 前回もあった：DOM は使い回す。props が違えば、commit で書き換える
-    if (propsChanged(fiber.alternate.props, fiber.props)) changed.push(fiber);
+    // movedなものはpropsと同時に、commit時に位置も変更する
+    if (fiber.moved || propsChanged(fiber.alternate.props, fiber.props)) changed.push(fiber);
     return;
   }
   // 新しい: DOM を作る
@@ -245,4 +306,9 @@ function prepareDom(fiber: Fiber): void {
 // 今回初めて出てきた Fiber か（ROOT のコンテナは、いつも画面にある）
 function isNew(fiber: Fiber): boolean {
   return fiber.type !== "ROOT" && fiber.alternate === null;
+}
+
+// もう画面にあって、場所も変わらない Fiber か（DOM を持つ Fiber にだけ聞く）
+function isPlaced(fiber: Fiber): boolean {
+  return !isNew(fiber) && !fiber.moved;
 }

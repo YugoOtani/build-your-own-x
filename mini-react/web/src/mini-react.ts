@@ -1,5 +1,9 @@
 export type Props = { [key: string]: any; children: MiniElement[] };
-export type MiniElement = { type: string | Component; props: Props };
+export type MiniElement = { 
+  type: string | Component; 
+  key: string | null;
+  props: Props 
+};
 export type Component = (props: any) => MiniElement;
 
 // 次の値か、「今の値を受け取って次の値を返す関数」を渡す
@@ -28,10 +32,12 @@ export function createElement(
   props: Record<string, any> | null,
   ...children: any[]
 ): MiniElement {
+  const { key, ...rest } = props ?? {};
   return {
     type,
+    key: key === undefined ? null : String(key),
     props: {
-      ...props,
+      ...rest,
       children: children.flat().map((child) =>
         typeof child === "object" ? child : createTextElement(child)
       ),
@@ -42,6 +48,7 @@ export function createElement(
 function createTextElement(text: string | number): MiniElement {
   return {
     type: "TEXT_ELEMENT",
+    key: null,
     props: { nodeValue: String(text), children: [] },
   };
 }

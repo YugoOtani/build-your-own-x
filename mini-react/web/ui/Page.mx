@@ -41,22 +41,31 @@ function Greeting() {
 
 // 一覧の1行
 function Item({ text }: { text: string }) {
-  return jsx{ <li>{text}</li> };
+  const [likes, setLikes] = useState(0);
+  return jsx{ <li>{text} <button onClick={() => setLikes((n) => n + 1)}>いいね {likes}</button></li> };
 }
 
 // 一覧と、その操作
 function ItemList({ length }: { length: number }) {
   const [items, setItems] = useState(Array.from({ length }, (_, i) => `項目 ${i}`));
+  const [next, setNext] = useState(length);  // 次に足す項目の番号
+  const add = () => {
+    setItems((xs) => [`項目 ${next}`, ...xs]);
+    setNext((n) => n + 1);
+  };
   return jsx{
     <section>
-      <button onClick={() => setItems((xs) => xs.slice(0, -1))}>1件消す</button>
+      <button onClick={add}>先頭に足す</button>
+      <button onClick={() => setItems((xs) => xs.slice(1))}>先頭を消す</button>
+      <button onClick={() => setItems((xs) => [...xs].reverse())}>逆順</button>
+      <button onClick={() => setItems((xs) => [...xs.slice(-1), ...xs.slice(0, -1)])}>末尾を先頭へ</button>
+      <button onClick={() => setItems((xs) => [...xs.slice(1), ...xs.slice(0, 1)])}>先頭を末尾へ</button>
       <ul>
-        {items.map((x) => jsx{ <Item text={x} /> })}
+        {items.map((x) => jsx{ <Item key={x} text={x} /> })}
       </ul>
     </section>
   };
 }
-
 // 画面全体
 export function Page() {
   return jsx{
