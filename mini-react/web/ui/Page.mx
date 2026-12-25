@@ -101,11 +101,35 @@ function ItemList({ length }: { length: number }) {
     </section>
   };
 }
+
+// 今のURL
+function Here() {
+  const [path, setPath] = useState("");
+  useEffect(() => {
+    const update = () => setPath(location.pathname);
+    update();
+    addEventListener("popstate", update);
+    return () => removeEventListener("popstate", update);
+  }, []);
+  const go = (to: string) => {
+    history.pushState(null, "", to);  // URL だけを変える。ページは読み直さない
+    setPath(to);
+  };
+  return jsx{
+    <p>
+      今のURL: {path}
+      <button onClick={() => go("/a")}>/a へ</button>
+      <button onClick={() => go("/b")}>/b へ</button>
+    </p>
+  };
+}
+
 // 画面全体
 export function Page({ renderedAt }: { renderedAt: string }) {
   return jsx{
     <div>
       <p>作った時刻: {renderedAt}</p>
+      <Here />
       <Count />
       <Count />
       <Greeting />
