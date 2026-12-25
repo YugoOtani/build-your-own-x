@@ -1,6 +1,6 @@
 import { Page } from "../ui/Page.mx";
 import { createElement } from "./mini-react";
-import { render } from "./render";
+import { hydrate } from "./render";
 
 const root = document.getElementById("root")!;
 
@@ -21,4 +21,6 @@ requestAnimationFrame(tick);
 // クリックのたびに、最大値を測り直す
 root.addEventListener("click", () => { longest = 0; });
 
-render(createElement(Page, null), root);
+const props = JSON.parse(document.getElementById("props")!.textContent!);
+
+hydrate(createElement(Page, props), root);

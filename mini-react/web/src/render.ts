@@ -1,4 +1,4 @@
-import { appendChild, clearContent, createDom, firstDom, insertBefore, matchesDom, nextDom, propsChanged, removeChild, updateDom } from "./dom";
+import { appendChild, attachEvents, clearContent, createDom, firstChildDom, insertBefore, matchesDom, nextDom, propsChanged, removeChild, updateDom } from "./dom";
 import { callComponent, type Component, type MiniElement, type Props, type SetState } from "./mini-react";
 
 export type Fiber = {
@@ -39,7 +39,7 @@ export function render(el: MiniElement, container: Element): void {
 }
 
 // ハイドレーション(サーバーのDOMを拾っているか, 初回のみtrueになる)
-let hydrating = false; 
+let hydrating = false;
 let adopted: Fiber[] = []; // サーバーのDOMを拾ったFiber
 
 // containerの中にあるサーバーのDOMを拾ってelの画面に引き継ぐ
@@ -63,13 +63,14 @@ function startRender(el: MiniElement, container: Element): void {
     hooks: [],
     moved: false,
     adopted: false,
-    rest: hydrating ? firstDom(container) : null,
+    rest: hydrating ? firstChildDom(container) : null,
   };
   if (currentRoot) currentRoot.alternate = null; // GCで回収されるよう前々回の木を切り離す
   // 途中で捨てた作業の分が残っていると、それまで反映してしまうので空にする
   changed = [];
   deleted = [];
   adopted = [];
+  hydrationMismatch = null;
   nextUnitOfWork = wipRoot;
 }
 
@@ -84,22 +85,42 @@ function workLoop(): void {
   if (nextUnitOfWork) {
     scheduleWork();
   } else if (wipRoot) {
-    console.log(`完了: ${(performance.now() - startedAt).toFixed(1)} ms`);
-    commitRoot(wipRoot);
-    wipRoot = null;
+    if (hydrating && findMismatch(wipRoot)) {
+      giveUpHydration();
+    } else {
+      console.log(`完了: ${(performance.now() - startedAt).toFixed(1)} ms`);
+      commitRoot(wipRoot);
+      wipRoot = null;
+    }
   }
+}
+
+function findMismatch(root: Fiber): Fiber | null {
+  return hydrationMismatch ?? [root, ...adopted].find((f) => f.rest) ?? null;
+}
+
+// サーバーの DOM を引き継ぐのをあきらめ、普通の最初の描画としてやり直す
+function giveUpHydration(): void {
+  const { type, props } = findMismatch(wipRoot!)!;
+  console.warn("サーバーの HTML と食い違ったので、全部作り直します:", type, props);
+  hydrating = false;
+  rerender();
 }
 
 function commitRoot(root: Fiber): void {
   console.log(`拾った: ${adopted.length} 件、変更: ${changed.length} 件、削除: ${deleted.length} 件`);
   if (!currentRoot && !hydrating) clearContent(root.dom!);
+  // 拾えたイベントに対してはハンドラをつける
+  for (const fiber of adopted) {
+    attachEvents(fiber.dom!, fiber.props);
+  }
   for (const fiber of deleted) {
     removeChild(domParent(fiber).dom!, fiber.dom!);
   }
   for (const fiber of changed) {
     if (fiber.alternate) {
       updateDom(fiber.dom!, fiber.alternate.props, fiber.props);
-    } 
+    }
     if (!isPlaced(fiber)) {
       insertBefore(domParent(fiber).dom!, fiber.dom!, nextPlacedDomOnPage(fiber));
     }
@@ -156,10 +177,10 @@ let hookIndex = 0;
 
 function childElements(fiber: Fiber): MiniElement[] {
   // 関数コンポーネントの場合は呼び出して初めて子が確定する
-  if (typeof fiber.type === "function" ) {
+  if (typeof fiber.type === "function") {
     currentFiber = fiber;
     hookIndex = 0;
-    return [callComponent(fiber.type, fiber.props, useFiberState)]; 
+    return [callComponent(fiber.type, fiber.props, useFiberState)];
   }
   return fiber.props.children;
 }
@@ -171,8 +192,8 @@ function useFiberState<T>(initial: T): [T, SetState<T>] {
   if (i === hooks.length) hooks.push({ state: initial });  // 初めて呼ばれたときだけ作る
   const hook = hooks[i];
   const setState: SetState<T> = (next) => {
-    hook.state = typeof next === "function" 
-      ? (next as (prev: T) => T)(hook.state) 
+    hook.state = typeof next === "function"
+      ? (next as (prev: T) => T)(hook.state)
       : next;
     rerender();
   };
@@ -243,8 +264,8 @@ function markMoved(parent: Fiber, news: NewChild[]): void {
         n.moved = true;
       } else {
         maxIndex = n.old.index
-      } 
-    }   
+      }
+    }
   }
 }
 
@@ -332,18 +353,28 @@ function hydrateDom(fiber: Fiber): void {
   prepareDom(fiber);
 }
 
+let hydrationMismatch: Fiber | null = null; // サーバーのDOMと食い違った最初のFiber
+
 // サーバーの DOM のうち、この Fiber に合うものを拾う。拾えたら true を返す
 function adoptDom(fiber: Fiber): boolean {
+  if (isEmptyText(fiber)) return false;
   const parent = domParent(fiber);
   const dom = parent.rest;
-  if (!dom || !matchesDom(dom, fiber.type as string)) return false;
+  if (!dom || !matchesDom(dom, fiber.type as string, fiber.props)) {
+    hydrationMismatch ??= fiber;
+    return false;
+  }
 
   parent.rest = nextDom(dom);  // 次の子は、この隣から探す
   fiber.dom = dom;
-  fiber.rest = firstDom(dom);  // 自分の子は、この中から探す
+  fiber.rest = firstChildDom(dom);  // 自分の子は、この中から探す
   fiber.adopted = true;
   adopted.push(fiber);
   return true;
+}
+
+function isEmptyText(fiber: Fiber): boolean {
+  return fiber.type === "TEXT_ELEMENT" && fiber.props.nodeValue === "";
 }
 
 // 今回初めて出てきた Fiber か（ROOT のコンテナは、いつも画面にある）

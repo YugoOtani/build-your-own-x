@@ -15,6 +15,13 @@ export function createDom(type: string, props: Props): Node {
   return dom;
 }
 
+// DOMにイベントをつける(ハイドレーションに使う)
+export function attachEvents(dom: Node, props: Props): void {
+  for (const [key, value] of Object.entries(props)) {
+    if (typeof value === "function") setProp(dom, key, undefined, value);
+  }
+}
+
 // props を1つだけ反映する。next が undefined なら、なくなったという意味
 function setProp(dom: Node, key: string, prev: any, next: any): void {
   if (key.startsWith("on") && (typeof prev === "function" || typeof next === "function")) {
@@ -48,18 +55,25 @@ export function removeChild(parent: Node, child: Node): void {
 }
 
 // 拾う候補になる最初の子
-export function firstDom(parent: Node): Node | null {
-  return parent.firstChild;
+export function firstChildDom(parent: Node): Node | null {
+  return skipComments(parent.firstChild);
 }
 
 // 拾う候補になる次の兄弟
 export function nextDom(dom: Node): Node | null {
-  return dom.nextSibling;
+    return skipComments(dom.nextSibling);
+}
+
+function skipComments(dom: Node | null): Node | null {
+  let d = dom;
+  while (d && d.nodeType === Node.COMMENT_NODE) d = d.nextSibling;
+  return d;
 }
 
 // dom はこの type の要素（またはテキスト）か
-export function matchesDom(dom: Node, type: string): boolean {
-  if (type === "TEXT_ELEMENT") return dom.nodeType === Node.TEXT_NODE;
+export function matchesDom(dom: Node, type: string, props: Props): boolean {
+  if (type === "TEXT_ELEMENT") 
+    return dom.nodeType === Node.TEXT_NODE && dom.nodeValue === props.nodeValue;
   return dom.nodeName.toLowerCase() === type;  // nodeName は "DIV" のように大文字
 }
 

@@ -22,17 +22,28 @@ export function renderToString(el: MiniElement): string {
   if (typeof el.type === "function") {
     return renderToString(callComponent(el.type, el.props, useInitialState));
   }
-  // ★ テキスト：中身の文字列をそのまま返す
+  // ★ テキスト：中身の文字列をエスケープして返す
   if (el.type === "TEXT_ELEMENT") {
-    return el.props.nodeValue;
+    return escapeHtml(el.props.nodeValue);
   }
   // voidエレメント(<br>など)は開きタグのみ
   if (VOID_ELEMENTS.has(el.type)) {
     return `<${el.type}${renderAttrs(el.props)}>`;
   }
   // ★ 子を再帰で文字列にしてつなぎ、タグで挟む
-  const children = el.props.children.map(renderToString).join("");
+  const children = renderChildren(el.props.children);
   return `<${el.type}${renderAttrs(el.props)}>${children}</${el.type}>`;
+}
+
+// 子をつなぐ。テキストが隣り合うところには、1つに混ざらないよう区切りを入れる
+function renderChildren(children: MiniElement[]): string {
+  let out = "";
+  for (const [i, child] of children.entries()) {
+    const afterText = i > 0 && children[i - 1].type === "TEXT_ELEMENT";
+    if (afterText && child.type === "TEXT_ELEMENT") out += "<!-- -->";
+    out += renderToString(child);
+  }
+  return out;
 }
 
 // useState の中身（サーバー用）。1回しか描画しないので、最初の値を返すだけ

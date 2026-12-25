@@ -67,9 +67,10 @@ function ItemList({ length }: { length: number }) {
   };
 }
 // 画面全体
-export function Page() {
+export function Page({ renderedAt }: { renderedAt: string }) {
   return jsx{
     <div>
+      <p>作った時刻: {renderedAt}</p>
       <Count />
       <Count />
       <Greeting />
