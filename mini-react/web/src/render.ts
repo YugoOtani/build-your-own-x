@@ -80,6 +80,7 @@ function startRender(el: MiniElement, container: Element): void {
   changed = [];
   deleted = [];
   adopted = [];
+  effects = [];
   hydrationMismatch = null;
   nextUnitOfWork = wipRoot;
 }

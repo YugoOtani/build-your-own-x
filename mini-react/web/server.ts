@@ -9,7 +9,9 @@ async function sendPage(url: string, res: ServerResponse): Promise<void> {
   const { renderPage } = await vite.ssrLoadModule("/src/ssr.ts");  // 毎回、最新のコードを読む
   const template = await vite.transformIndexHtml(url, readFileSync("index.html", "utf8"));
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  const { html, json } = renderPage();
+  const { pathname } = new URL(url, "http://localhost");
+  const { status, html, json } = renderPage(pathname);
+  res.statusCode = status;
   res.end(template.replace("<!--ssr-->", () => html).replace("<!--props-->", () => json));
 }
 

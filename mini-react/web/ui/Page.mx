@@ -1,5 +1,6 @@
 import * as MiniReact from "../src/mini-react";
 import { useState, useEffect } from "../src/mini-react";
+import { findRoute, type Route, Link, usePath, type Params } from "../src/router";
 
 // 数と、その操作
 function Count() {
@@ -102,40 +103,83 @@ function ItemList({ length }: { length: number }) {
   };
 }
 
-// 今のURL
-function Here() {
-  const [path, setPath] = useState("");
-  useEffect(() => {
-    const update = () => setPath(location.pathname);
-    update();
-    addEventListener("popstate", update);
-    return () => removeEventListener("popstate", update);
-  }, []);
-  const go = (to: string) => {
-    history.pushState(null, "", to);  // URL だけを変える。ページは読み直さない
-    setPath(to);
-  };
-  return jsx{
-    <p>
-      今のURL: {path}
-      <button onClick={() => go("/a")}>/a へ</button>
-      <button onClick={() => go("/b")}>/b へ</button>
-    </p>
-  };
-}
+
 
 // 画面全体
-export function Page({ renderedAt }: { renderedAt: string }) {
+function Home({ renderedAt }: { renderedAt: string }) {
   return jsx{
     <div>
       <p>作った時刻: {renderedAt}</p>
-      <Here />
       <Count />
       <Count />
       <Greeting />
       <ItemList length={3} />
       <Where />
       <TimerSwitch />
+    </div>
+  };
+}
+
+// ページのタイトルを決める
+function useTitle(title: string): void {
+  useEffect(() => { document.title = title; }, [title]);
+}
+
+// このサイトについて
+function About() {
+  useTitle("このサイトについて");
+  return jsx{ <p>mini-reactで作ったサイトです。</p> };
+}
+
+// 当てはまるページがないとき
+function NotFound() {
+  useTitle("ページが見つかりません");
+  return jsx{ <p>ページが見つかりません</p> };
+}
+
+// どのページにも出る、上の部分
+function Header() {
+  const [memo, setMemo] = useState("");
+  return jsx{
+    <header>
+      <Link to="/">トップ</Link> <Link to="/about">このサイトについて</Link> <Link to="/items/1">項目 1</Link>
+      <input
+        value={memo}
+        placeholder="メモ"
+        onInput={(e: Event) => setMemo((e.target as HTMLInputElement).value)} />
+    </header>
+  };
+}
+
+// 項目1つのページ
+function ItemPage({ params }: { params: Params }) {
+  const [likes, setLikes] = useState(0);
+  const next = Number(params.id) + 1;
+  useTitle(`項目 ${params.id}`);
+  return jsx{
+    <section>
+      <h1>項目 {params.id}</h1>
+      <button onClick={() => setLikes((n) => n + 1)}>いいね {likes}</button>
+      <Link to={`/items/${next}`}>次の項目へ</Link>
+    </section>
+  };
+}
+
+// URL とページの対応表
+export const routes: Route[] = [
+  { pattern: "/", page: Home },
+  { pattern: "/about", page: About },
+  { pattern: "/items/:id", page: ItemPage },
+];
+
+// 画面全体
+export function Page({ path, renderedAt }: { path: string; renderedAt: string }) {
+  const current = usePath(path);
+  const { page: Current, params } = findRoute(routes, current) ?? { page: NotFound, params: {} };
+  return jsx{
+    <div>
+      <Header />
+      <Current key={current} params={params} renderedAt={renderedAt} />
     </div>
   };
 }
