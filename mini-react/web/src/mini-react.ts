@@ -11,10 +11,10 @@ export type SetState<T> = (next: T | ((prev: T) => T)) => void;
 export type UseState = <T>(initial: T) => [T, SetState<T>];
 
 // 画面に反映したあとに動かす処理
-export type Effect = () => void;
+export type Effect = () => void | Cleanup;
 export type Deps = unknown[] | undefined; 
 export type UseEffect = (run: Effect, deps?: Deps) => void;
-
+export type Cleanup = () => void;
 // hooks の中身をまとめた表。描画する側（ブラウザ用とサーバー用）が1つずつ用意する
 export type HookImpl = { useState: UseState; useEffect: UseEffect };
 

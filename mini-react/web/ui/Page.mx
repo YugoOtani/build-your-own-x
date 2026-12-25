@@ -43,8 +43,23 @@ function Greeting() {
     <section>
       <NameInput text={text} setText={setText} />
       <p>こんにちは、{text}</p>
-      <Where />
     </section>
+  };
+}
+
+// 決めた間隔で数える
+function Timer() {
+  const [n, setN] = useState(0);
+  const [ms, setMs] = useState(1000);
+  useEffect(() => {
+    const id = setInterval(() => setN((c) => c + 1), ms);
+    console.log("開始", id, ms);
+    return () => { console.log("停止", id); clearInterval(id); }; 
+  }, [ms]);
+  return jsx{
+    <p>
+      タイマー: {n} <button onClick={() => setMs((x) => x === 1000 ? 200 : 1000)}>間隔 {ms}</button>
+    </p>
   };
 }
 
@@ -84,6 +99,8 @@ export function Page({ renderedAt }: { renderedAt: string }) {
       <Count />
       <Greeting />
       <ItemList length={3} />
+      <Where />
+      <Timer />
     </div>
   };
 }

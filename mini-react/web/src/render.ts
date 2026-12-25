@@ -1,5 +1,5 @@
 import { appendChild, attachEvents, clearContent, createDom, firstChildDom, insertBefore, matchesDom, nextDom, propsChanged, removeChild, updateDom } from "./dom";
-import { callComponent, type Component, type Deps, type Effect, type HookImpl, type MiniElement, type Props, type SetState } from "./mini-react";
+import { callComponent, type Cleanup, type Component, type Deps, type Effect, type HookImpl, type MiniElement, type Props, type SetState } from "./mini-react";
 
 export type Fiber = {
   type: string | Component;
@@ -18,7 +18,7 @@ export type Fiber = {
 }
 
 type StateHook = { state: any };
-type EffectHook = { deps: Deps };
+type EffectHook = { deps: Deps, cleanup: Cleanup | void };
 export type Hook = StateHook | EffectHook;
 
 type EffectCall = { hook: EffectHook; run: Effect; deps: Deps };
@@ -143,12 +143,18 @@ function commitRoot(root: Fiber): void {
 function runEffects() {
   const calls = pendingEffects;
   pendingEffects = [];
+  for (const { hook } of calls) stopEffect(hook);
   for (const call of calls) startEffect(call);
 }
 
 function startEffect({ hook, run, deps }: EffectCall): void {
   hook.deps = deps;
-  run();
+  hook.cleanup = run();
+}
+
+function stopEffect(hook: EffectHook): void {
+  hook.cleanup?.();
+  hook.cleanup = undefined;
 }
 
 // 後ろの兄弟のうち、もう画面にある最初の DOM（なければ null）
@@ -226,7 +232,7 @@ function useFiberState<T>(initial: T): [T, SetState<T>] {
 }
 
 function useFiberEffect(run: Effect, deps: Deps): void {
-  const hook = nextHook<EffectHook>({ deps: undefined });
+  const hook = nextHook<EffectHook>({ deps: undefined, cleanup: undefined });
   if (depsChanged(hook.deps, deps)) effects.push({ hook, run, deps});
 }
 
