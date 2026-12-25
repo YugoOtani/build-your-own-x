@@ -1,5 +1,5 @@
 import * as MiniReact from "../src/mini-react";
-import { useState } from "../src/mini-react";
+import { useState, useEffect } from "../src/mini-react";
 
 // 数と、その操作
 function Count() {
@@ -28,13 +28,22 @@ function NameInput({ text, setText }: { text: string; setText: (text: string) =>
   };
 }
 
+// どこで描いたか
+function Where() {
+  const [place, setPlace] = useState("サーバー");
+  useEffect(() => setPlace("ブラウザ"));
+  return jsx{ <p>描いた場所: {place}</p> };
+}
+
 // 入力欄とあいさつ。両方が使うので、text はここに置く
 function Greeting() {
   const [text, setText] = useState("");
+  useEffect(() => { document.title = `こんにちは、${text}`; });
   return jsx{
     <section>
       <NameInput text={text} setText={setText} />
       <p>こんにちは、{text}</p>
+      <Where />
     </section>
   };
 }

@@ -1,5 +1,5 @@
 import { appendChild, attachEvents, clearContent, createDom, firstChildDom, insertBefore, matchesDom, nextDom, propsChanged, removeChild, updateDom } from "./dom";
-import { callComponent, type Component, type MiniElement, type Props, type SetState } from "./mini-react";
+import { callComponent, type Component, type Deps, type Effect, type HookImpl, type MiniElement, type Props, type SetState } from "./mini-react";
 
 export type Fiber = {
   type: string | Component;
@@ -17,8 +17,11 @@ export type Fiber = {
   rest: Node | null; // 自分の DOM の子のうち、まだ拾われていない最初のもの
 }
 
-// 前回の Fiber から引き継がれる状態の入れ物。useStateで使う。
-export type Hook = { state: any };
+type StateHook = { state: any };
+type EffectHook = { deps: Deps };
+export type Hook = StateHook | EffectHook;
+
+type EffectCall = { hook: EffectHook; run: Effect; deps: Deps };
 
 let nextUnitOfWork: Fiber | null = null;
 
@@ -31,6 +34,8 @@ let currentRoot: Fiber | null = null;
 // 計算中に見つけた、画面に反映すること（どちらも、DOM を持つ Fiber だけを入れる）
 let changed: Fiber[] = []; // 追加か書き換えが要る Fiber（新しい木のもの）
 let deleted: Fiber[] = []; // 消す Fiber（前回の木にだけあったもの）
+let effects: EffectCall[] = [];
+let pendingEffects: EffectCall[] = []; // 次の回で動かす処理
 
 // renderは準備だけなのですぐ終わる
 export function render(el: MiniElement, container: Element): void {
@@ -130,6 +135,20 @@ function commitRoot(root: Fiber): void {
   adopted = [];
   hydrating = false;
   currentRoot = root;
+  pendingEffects = effects;
+  effects = [];
+  scheduleWork();
+}
+
+function runEffects() {
+  const calls = pendingEffects;
+  pendingEffects = [];
+  for (const call of calls) startEffect(call);
+}
+
+function startEffect({ hook, run, deps }: EffectCall): void {
+  hook.deps = deps;
+  run();
 }
 
 // 後ろの兄弟のうち、もう画面にある最初の DOM（なければ null）
@@ -153,6 +172,7 @@ let scheduled = false;
 
 channel.port1.onmessage = () => {
   scheduled = false;
+  runEffects(); // 前回のeffectを反映させる
   workLoop();
 }
 
@@ -180,17 +200,22 @@ function childElements(fiber: Fiber): MiniElement[] {
   if (typeof fiber.type === "function") {
     currentFiber = fiber;
     hookIndex = 0;
-    return [callComponent(fiber.type, fiber.props, useFiberState)];
+    return [callComponent(fiber.type, fiber.props, browserHooks)];
   }
   return fiber.props.children;
 }
 
-// useState の中身（ブラウザ用）。値を Fiber に置き、変えたら描画し直す
-function useFiberState<T>(initial: T): [T, SetState<T>] {
+// 今回の呼び出しに対応する入れ物を返す。初めて呼ばれたときだけ、initial を入れて作る
+function nextHook<H extends Hook>(initial: H): H {
   const hooks = currentFiber!.hooks;
   const i = hookIndex++;
-  if (i === hooks.length) hooks.push({ state: initial });  // 初めて呼ばれたときだけ作る
-  const hook = hooks[i];
+  if (i === hooks.length) hooks.push(initial);
+  return hooks[i] as H;
+}
+
+// useState の中身（ブラウザ用）。値を Fiber に置き、変えたら描画し直す
+function useFiberState<T>(initial: T): [T, SetState<T>] {
+  const hook = nextHook<StateHook>({ state: initial });
   const setState: SetState<T> = (next) => {
     hook.state = typeof next === "function"
       ? (next as (prev: T) => T)(hook.state)
@@ -199,6 +224,19 @@ function useFiberState<T>(initial: T): [T, SetState<T>] {
   };
   return [hook.state, setState];
 }
+
+function useFiberEffect(run: Effect, deps: Deps): void {
+  const hook = nextHook<EffectHook>({ deps: undefined });
+  if (depsChanged(hook.deps, deps)) effects.push({ hook, run, deps});
+}
+
+// 動かす必要があるか。どちらかが undefined なら（初めて、または deps なし）、いつも動かす
+function depsChanged(prev: Deps, next: Deps): boolean {
+  if (!prev || !next) return true;
+  return next.some((value, i) => !Object.is(value, prev[i]));
+}
+
+const browserHooks: HookImpl = { useState: useFiberState, useEffect: useFiberEffect};
 
 // 今と同じ要素で、ROOT から描画し直す
 function rerender(): void {

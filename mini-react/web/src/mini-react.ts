@@ -10,23 +10,39 @@ export type Component = (props: any) => MiniElement;
 export type SetState<T> = (next: T | ((prev: T) => T)) => void;
 export type UseState = <T>(initial: T) => [T, SetState<T>];
 
-// 今使う useState の中身。描画する側が、関数を呼ぶ間だけ入れる
-let useStateImpl: UseState | null = null;
+// 画面に反映したあとに動かす処理
+export type Effect = () => void;
+export type Deps = unknown[] | undefined; 
+export type UseEffect = (run: Effect, deps?: Deps) => void;
 
+// hooks の中身をまとめた表。描画する側（ブラウザ用とサーバー用）が1つずつ用意する
+export type HookImpl = { useState: UseState; useEffect: UseEffect };
+
+// 今使う hooks の中身。描画する側が、関数を呼ぶ間だけ入れる
+let hookImpl: HookImpl | null = null;
+
+function currentImpl(): HookImpl {
+  if (!hookImpl) throw new Error("hooks は、関数コンポーネントの中でだけ呼べます");
+  return hookImpl;
+}
 export function useState<T>(initial: T): [T, SetState<T>] {
-  if (!useStateImpl) throw new Error("useState は、関数コンポーネントの中でだけ呼べます");
-  return useStateImpl(initial);
+  return currentImpl().useState(initial);
 }
 
-// コンポーネントを呼ぶ。その間だけ、useState の中身を impl にする
-export function callComponent(component: Component, props: Props, impl: UseState): MiniElement {
-  useStateImpl = impl;
+export function useEffect(run: Effect, deps?: Deps): void {
+  currentImpl().useEffect(run, deps);
+} 
+
+// コンポーネントを呼ぶ。その間だけ、hooks の中身を impl にする
+export function callComponent(component: Component, props: Props, impl: HookImpl): MiniElement {
+  hookImpl = impl;
   try {
     return component(props);
   } finally {
-    useStateImpl = null;
+    hookImpl = null;
   }
 }
+
 export function createElement(
   type: string | Component,
   props: Record<string, any> | null,

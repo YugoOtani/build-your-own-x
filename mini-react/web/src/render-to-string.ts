@@ -1,4 +1,4 @@
-import { callComponent, type MiniElement, type Props, type SetState } from "./mini-react";
+import { callComponent, type HookImpl, type MiniElement, type Props, type SetState } from "./mini-react";
 
 /**
  * .mx.tsファイルが出力するオブジェクト(MiniElement)をHTMLに変換するモジュール
@@ -20,7 +20,7 @@ const VOID_ELEMENTS = new Set([
 
 export function renderToString(el: MiniElement): string {
   if (typeof el.type === "function") {
-    return renderToString(callComponent(el.type, el.props, useInitialState));
+    return renderToString(callComponent(el.type, el.props, serverHooks));
   }
   // ★ テキスト：中身の文字列をエスケープして返す
   if (el.type === "TEXT_ELEMENT") {
@@ -50,6 +50,8 @@ function renderChildren(children: MiniElement[]): string {
 function useInitialState<T>(initial: T): [T, SetState<T>] {
   return [initial, () => {}];
 }
+
+const serverHooks: HookImpl = { useState: useInitialState, useEffect: () => {} };
 
 // propsを属性の文字列にする
 //   例: { id: "a", disabled: true, onClick: f, children: [...] }
