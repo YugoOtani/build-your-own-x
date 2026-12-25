@@ -3,4 +3,6 @@ import { Page } from "../ui/Page.mx";
 import { createElement } from "./mini-react";
 import { renderToString } from "./render-to-string";
 
-console.log(renderToString(createElement(Page, null)));
+export function renderPage(): string {
+    return renderToString(createElement(Page, null));
+}

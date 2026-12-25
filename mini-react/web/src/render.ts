@@ -1,4 +1,4 @@
-import { appendChild, createDom, insertBefore, propsChanged, removeChild, updateDom } from "./dom";
+import { appendChild, clearContent, createDom, firstDom, insertBefore, matchesDom, nextDom, propsChanged, removeChild, updateDom } from "./dom";
 import { callComponent, type Component, type MiniElement, type Props, type SetState } from "./mini-react";
 
 export type Fiber = {
@@ -13,6 +13,8 @@ export type Fiber = {
   alternate: Fiber | null; // 前回の画面で同じ場所にいたFiber. nullなら新しい要素
   hooks: Hook[];
   moved: boolean; // もとからあるFiberで順番が入れ替わっているかどうか
+  adopted: boolean; // 今回サーバーのDOMを見つけられたか
+  rest: Node | null; // 自分の DOM の子のうち、まだ拾われていない最初のもの
 }
 
 // 前回の Fiber から引き継がれる状態の入れ物。useStateで使う。
@@ -36,6 +38,16 @@ export function render(el: MiniElement, container: Element): void {
   scheduleWork();
 }
 
+// ハイドレーション(サーバーのDOMを拾っているか, 初回のみtrueになる)
+let hydrating = false; 
+let adopted: Fiber[] = []; // サーバーのDOMを拾ったFiber
+
+// containerの中にあるサーバーのDOMを拾ってelの画面に引き継ぐ
+export function hydrate(el: MiniElement, container: Element): void {
+  hydrating = true;
+  render(el, container);
+}
+
 function startRender(el: MiniElement, container: Element): void {
   startedAt = performance.now();
   wipRoot = {
@@ -50,11 +62,14 @@ function startRender(el: MiniElement, container: Element): void {
     alternate: currentRoot,
     hooks: [],
     moved: false,
+    adopted: false,
+    rest: hydrating ? firstDom(container) : null,
   };
   if (currentRoot) currentRoot.alternate = null; // GCで回収されるよう前々回の木を切り離す
   // 途中で捨てた作業の分が残っていると、それまで反映してしまうので空にする
   changed = [];
   deleted = [];
+  adopted = [];
   nextUnitOfWork = wipRoot;
 }
 
@@ -76,7 +91,8 @@ function workLoop(): void {
 }
 
 function commitRoot(root: Fiber): void {
-  console.log(`変更: ${changed.length} 件、削除: ${deleted.length} 件`);
+  console.log(`拾った: ${adopted.length} 件、変更: ${changed.length} 件、削除: ${deleted.length} 件`);
+  if (!currentRoot && !hydrating) clearContent(root.dom!);
   for (const fiber of deleted) {
     removeChild(domParent(fiber).dom!, fiber.dom!);
   }
@@ -90,6 +106,8 @@ function commitRoot(root: Fiber): void {
   }
   changed = [];
   deleted = [];
+  adopted = [];
+  hydrating = false;
   currentRoot = root;
 }
 
@@ -125,7 +143,8 @@ function scheduleWork(): void {
 
 // Fiberを1つ処理し、次に処理するFiberを返す
 function performUnitOfWork(fiber: Fiber): Fiber | null {
-  prepareDom(fiber);
+  if (hydrating) hydrateDom(fiber);
+  else prepareDom(fiber);
   makeChildFibers(fiber);
   return nextFiber(fiber);
 }
@@ -254,6 +273,8 @@ function createFiber({ el, old, moved }: NewChild, index: number, parent: Fiber)
     moved,
     alternate: old,
     hooks: old ? old.hooks : [],
+    adopted: false,
+    rest: null,
   };
 }
 
@@ -303,9 +324,31 @@ function prepareDom(fiber: Fiber): void {
   }
 }
 
+// ハイドレーション中の prepareDom。サーバーの DOM を拾い、拾えなければ普段どおり作る
+function hydrateDom(fiber: Fiber): void {
+  if (fiber.type === "ROOT") return;
+  if (typeof fiber.type === "function") return; // Component: DOMを持たない
+  if (adoptDom(fiber)) return;
+  prepareDom(fiber);
+}
+
+// サーバーの DOM のうち、この Fiber に合うものを拾う。拾えたら true を返す
+function adoptDom(fiber: Fiber): boolean {
+  const parent = domParent(fiber);
+  const dom = parent.rest;
+  if (!dom || !matchesDom(dom, fiber.type as string)) return false;
+
+  parent.rest = nextDom(dom);  // 次の子は、この隣から探す
+  fiber.dom = dom;
+  fiber.rest = firstDom(dom);  // 自分の子は、この中から探す
+  fiber.adopted = true;
+  adopted.push(fiber);
+  return true;
+}
+
 // 今回初めて出てきた Fiber か（ROOT のコンテナは、いつも画面にある）
 function isNew(fiber: Fiber): boolean {
-  return fiber.type !== "ROOT" && fiber.alternate === null;
+  return fiber.type !== "ROOT" && fiber.alternate === null && !fiber.adopted;
 }
 
 // もう画面にあって、場所も変わらない Fiber か（DOM を持つ Fiber にだけ聞く）

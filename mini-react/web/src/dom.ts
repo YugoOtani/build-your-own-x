@@ -35,6 +35,10 @@ function setProp(dom: Node, key: string, prev: any, next: any): void {
   }
 }
 
+export function clearContent(container: Node): void {
+    (container as Element).replaceChildren();
+}
+
 export function appendChild(parent: Node, child: Node): void {
   parent.appendChild(child);
 }
@@ -43,8 +47,20 @@ export function removeChild(parent: Node, child: Node): void {
   parent.removeChild(child);
 }
 
-export function replaceContent(container: Node, child: Node): void {
-  (container as Element).replaceChildren(child);
+// 拾う候補になる最初の子
+export function firstDom(parent: Node): Node | null {
+  return parent.firstChild;
+}
+
+// 拾う候補になる次の兄弟
+export function nextDom(dom: Node): Node | null {
+  return dom.nextSibling;
+}
+
+// dom はこの type の要素（またはテキスト）か
+export function matchesDom(dom: Node, type: string): boolean {
+  if (type === "TEXT_ELEMENT") return dom.nodeType === Node.TEXT_NODE;
+  return dom.nodeName.toLowerCase() === type;  // nodeName は "DIV" のように大文字
 }
 
 // parent の中の、before の前に child を入れる（before が null なら末尾）
