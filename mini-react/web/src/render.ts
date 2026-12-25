@@ -35,7 +35,12 @@ let currentRoot: Fiber | null = null;
 let changed: Fiber[] = []; // 追加か書き換えが要る Fiber（新しい木のもの）
 let deleted: Fiber[] = []; // 消す Fiber（前回の木にだけあったもの）
 let effects: EffectCall[] = [];
-let pendingEffects: EffectCall[] = []; // 次の回で動かす処理
+// 次の回で動かす処理: commit時にeffectを実行するとそれがuseStateだった場合に
+// commit直後のworkRoot = nullで書き換えたRootを上書きしてしまう
+let pendingEffects: EffectCall[] = []; 
+
+// 画面から消えた分の
+let pendingDeleted: Fiber[] = [];
 
 // renderは準備だけなのですぐ終わる
 export function render(el: MiniElement, container: Element): void {
@@ -120,7 +125,7 @@ function commitRoot(root: Fiber): void {
     attachEvents(fiber.dom!, fiber.props);
   }
   for (const fiber of deleted) {
-    removeChild(domParent(fiber).dom!, fiber.dom!);
+    removeChild(domParent(fiber).dom!, domChild(fiber).dom!);
   }
   for (const fiber of changed) {
     if (fiber.alternate) {
@@ -130,19 +135,24 @@ function commitRoot(root: Fiber): void {
       insertBefore(domParent(fiber).dom!, fiber.dom!, nextPlacedDomOnPage(fiber));
     }
   }
+  // 反映が済んだので、次の回で動かす（空にする前に移す）
+  pendingEffects = effects;
+  pendingDeleted = deleted;
   changed = [];
   deleted = [];
+  effects = [];
   adopted = [];
   hydrating = false;
   currentRoot = root;
-  pendingEffects = effects;
-  effects = [];
   scheduleWork();
 }
 
 function runEffects() {
   const calls = pendingEffects;
+  const removed = pendingDeleted;
   pendingEffects = [];
+  pendingDeleted = [];
+  for (const fiber of removed) stopAncestorEffects(fiber);
   for (const { hook } of calls) stopEffect(hook);
   for (const call of calls) startEffect(call);
 }
@@ -155,6 +165,12 @@ function startEffect({ hook, run, deps }: EffectCall): void {
 function stopEffect(hook: EffectHook): void {
   hook.cleanup?.();
   hook.cleanup = undefined;
+}
+
+// 消えた Fiber と、その下にある全部の useEffect を後始末する
+function stopAncestorEffects(fiber: Fiber): void {
+  for (const hook of fiber.hooks) if ("cleanup" in hook) stopEffect(hook);
+  for (const child of childrenOf(fiber)) stopAncestorEffects(child);
 }
 
 // 後ろの兄弟のうち、もう画面にある最初の DOM（なければ null）
@@ -285,7 +301,7 @@ function makeChildFibers(parent: Fiber): void {
   markMoved(parent, news);
 
   linkChildren(parent, news.map((n, i) => createFiber(n, i, parent)));
-  for (const o of olds) if (!o.used) deleted.push(domChild(o.fiber));
+  for (const o of olds) if (!o.used) deleted.push(o.fiber);
   for (const o of olds) o.fiber.alternate = null;  // 前々回の木を切り離す
 }
 

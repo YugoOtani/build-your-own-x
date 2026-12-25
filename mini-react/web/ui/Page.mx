@@ -31,14 +31,14 @@ function NameInput({ text, setText }: { text: string; setText: (text: string) =>
 // どこで描いたか
 function Where() {
   const [place, setPlace] = useState("サーバー");
-  useEffect(() => setPlace("ブラウザ"));
+  useEffect(() => setPlace("ブラウザ"), []);
   return jsx{ <p>描いた場所: {place}</p> };
 }
 
 // 入力欄とあいさつ。両方が使うので、text はここに置く
 function Greeting() {
   const [text, setText] = useState("");
-  useEffect(() => { document.title = `こんにちは、${text}`; });
+  useEffect(() => { document.title = `こんにちは、${text}`; }, [text]);
   return jsx{
     <section>
       <NameInput text={text} setText={setText} />
@@ -60,6 +60,17 @@ function Timer() {
     <p>
       タイマー: {n} <button onClick={() => setMs((x) => x === 1000 ? 200 : 1000)}>間隔 {ms}</button>
     </p>
+  };
+}
+
+// タイマーを出したり消したりする
+function TimerSwitch() {
+  const [shown, setShown] = useState(true);
+  return jsx{
+    <section>
+      <button onClick={() => setShown((s) => !s)}>タイマーを出す/消す</button>
+      {shown ? jsx{ <Timer /> } : ""}
+    </section>
   };
 }
 
@@ -100,7 +111,7 @@ export function Page({ renderedAt }: { renderedAt: string }) {
       <Greeting />
       <ItemList length={3} />
       <Where />
-      <Timer />
+      <TimerSwitch />
     </div>
   };
 }
