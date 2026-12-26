@@ -1,0 +1,40 @@
+import * as MiniReact from "../src/mini-react";
+import { useState, type Component } from "../src/mini-react";
+
+// 数を増やすだけのアプリ
+function Counter() {
+  const [count, setCount] = useState(0);
+  return jsx{
+    <section>
+      <p>count: {count}</p>
+      <button onClick={() => setCount((c) => c + 1)}>+1</button>
+    </section>
+  };
+}
+
+function Item({ text }: { text: string }) {
+  return jsx{ <li>{text}</li> };
+}
+
+// 並べ替えのアプリ
+function List() {
+  const [items, setItems] = useState(["りんご", "みかん", "ぶどう"]);
+  const [next, setNext] = useState(1);
+  const add = () => {
+    setItems((xs) => [`項目 ${next}`, ...xs]);
+    setNext((n) => n + 1);
+  };
+  return jsx{
+    <section>
+      <button onClick={() => setItems((xs) => [...xs].reverse())}>逆順</button>
+      <button onClick={add}>足す</button>
+      <button onClick={() => setItems((xs) => xs.slice(1))}>消す</button>
+      <ul>
+        {items.map((x) => jsx{ <Item key={x} text={x} /> })}
+      </ul>
+    </section>
+  };
+}
+
+// URL の最後の部分と、アプリの対応表
+export const targets: { [name: string]: Component } = { counter: Counter, list: List };

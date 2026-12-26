@@ -83,6 +83,7 @@ function startRender(el: MiniElement, container: Element): void {
   effects = [];
   hydrationMismatch = null;
   nextUnitOfWork = wipRoot;
+  notify("start", wipRoot);
 }
 
 // 1回に続けて作業する時間（ミリ秒）
@@ -91,7 +92,9 @@ const SLICE_MS = 5;
 function workLoop(): void {
   const deadline = performance.now() + SLICE_MS;
   while (nextUnitOfWork && performance.now() < deadline) {
-    nextUnitOfWork = performUnitOfWork(nextUnitOfWork);
+    const fiber: Fiber = nextUnitOfWork;
+    nextUnitOfWork = performUnitOfWork(fiber);
+    notify("work", fiber);
   }
   if (nextUnitOfWork) {
     scheduleWork();
@@ -145,6 +148,7 @@ function commitRoot(root: Fiber): void {
   adopted = [];
   hydrating = false;
   currentRoot = root;
+  notify("end", root);
   scheduleWork();
 }
 
@@ -361,7 +365,7 @@ function createFiber({ el, old, moved }: NewChild, index: number, parent: Fiber)
 }
 
 // 子の Fiber を、配列にして返す
-function childrenOf(fiber: Fiber | null): Fiber[] {
+export function childrenOf(fiber: Fiber | null): Fiber[] {
   const children: Fiber[] = [];
   for (let f = fiber?.child ?? null; f; f = f.sibling) children.push(f);
   return children;
@@ -446,4 +450,19 @@ function isNew(fiber: Fiber): boolean {
 // もう画面にあって、場所も変わらない Fiber か（DOM を持つ Fiber にだけ聞く）
 function isPlaced(fiber: Fiber): boolean {
   return !isNew(fiber) && !fiber.moved;
+}
+
+// デバッガ用 ------------------------------------------------
+// デバッガへの知らせ。fiber は、start と end では ROOT、work では今処理した Fiber
+export type Moment = { kind: "start" | "work" | "end"; fiber: Fiber };
+
+// 知らせを受け取る関数。デバッガを使わないときは null のまま
+let observer: ((moment: Moment) => void) | null = null;
+
+export function observe(fn: (moment: Moment) => void): void {
+  observer = fn;
+}
+
+function notify(kind: Moment["kind"], fiber: Fiber): void {
+  observer?.({ kind, fiber });
 }

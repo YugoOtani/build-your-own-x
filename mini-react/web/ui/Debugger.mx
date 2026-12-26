@@ -1,0 +1,138 @@
+import * as MiniReact from "../src/mini-react";
+import { useEffect, useState } from "../src/mini-react";
+import { layout, type TreeNode } from "../src/layout";
+import { STEPS_MESSAGE, type Step } from "../src/record";
+import { findRoute, Link, usePath, type Params, type Route } from "../src/router";
+
+const COLUMN = 116; // 1列の幅
+const ROW = 60;     // 1段の高さ
+
+// 親の下から子の上までを、縦・横・縦の3本でつなぐ
+function lineStyles({ x, depth, parent }: TreeNode): string[] {
+  if (!parent) return [];
+  const from = parent.x * COLUMN + 51;
+  const to = x * COLUMN + 51;
+  const bottom = parent.depth * ROW + 36;
+  return [
+    `left: ${from}px; top: ${bottom}px; width: 2px; height: 12px`,
+    `left: ${Math.min(from, to)}px; top: ${bottom + 11}px; width: ${Math.abs(to - from) + 2}px; height: 2px`,
+    `left: ${to}px; top: ${bottom + 11}px; width: 2px; height: ${depth * ROW - bottom - 11}px`,
+  ];
+}
+
+function NodeBox({ node, name }: { node: TreeNode; name: string }) {
+  return jsx{
+    <div className={name} style={`left: ${node.x * COLUMN}px; top: ${node.depth * ROW}px`}>
+      {node.view.name}
+    </div>
+  };
+}
+
+// t 手目までに作られた Fiber の木
+function Tree({ steps, t }: { steps: Step[]; t: number }) {
+  const nodes = layout(steps);
+  const shown = nodes.filter((node) => node.born <= t);
+  const width = (Math.max(...nodes.map((node) => node.x)) + 1) * COLUMN;
+  const height = (Math.max(...nodes.map((node) => node.depth)) + 1) * ROW;
+  const linesOf = (node: TreeNode) => lineStyles(node).map((style) => jsx{
+    <div className={node.born === t ? "line fresh" : "line"} style={style}></div>
+  });
+  const nameOf = ({ view, born }: TreeNode) => view.id === steps[t].id ? "node now" : born === t ? "node fresh" : "node";
+  return jsx{
+    <div className="scroll">
+      <div className="tree" style={`width: ${width}px; height: ${height}px`}>
+        {shown.flatMap(linesOf)}
+        {shown.map((node) => jsx{ <NodeBox key={node.view.id} node={node} name={nameOf(node)} /> })}
+      </div>
+    </div>
+  };
+}
+
+// 再生バー
+function Player({ t, last, setT }: { t: number; last: number; setT: (next: (t: number) => number) => void }) {
+  const [playing, setPlaying] = useState(false);
+  const running = playing && t < last;
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setT((x) => Math.min(x + 1, last)), 700);
+    return () => clearInterval(id);
+  }, [running, last]);
+  const go = (to: number) => {
+    setPlaying(false);
+    setT(() => Math.max(0, Math.min(to, last)));
+  };
+  const toggle = () => {
+    if (t === last) setT(() => 0);
+    setPlaying(!running);
+  };
+  return jsx{
+    <div className="player">
+      <button onClick={() => go(t - 1)}>前へ</button>
+      <button onClick={() => go(t + 1)}>次へ</button>
+      <button onClick={toggle}>{running ? "止める" : "再生"}</button>
+      <input type="range" min="0" max={String(last)} value={String(t)}
+        onInput={(e: Event) => go(Number((e.target as HTMLInputElement).value))} />
+    </div>
+  };
+}
+
+// 対象アプリから届いた記録と、今見ている手
+function useSteps() {
+  const [steps, setSteps] = useState<Step[]>([]);
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    const receive = (e: MessageEvent) => {
+      if (e.origin !== location.origin || e.data?.type !== STEPS_MESSAGE) return;
+      setSteps(e.data.steps);
+      setT(0);
+    };
+    addEventListener("message", receive);
+    return () => removeEventListener("message", receive);
+  }, []);
+  return { steps, t, setT };
+}
+
+// 記録の t 手目を見せる
+function Viewer({ steps, t, setT }: { steps: Step[]; t: number; setT: (next: (t: number) => number) => void }) {
+  return jsx{
+    <section className="inside">
+      <Player t={t} last={steps.length - 1} setT={setT} />
+      <div className="legend">
+        <span><i className="now"></i> 今処理したFiber</span>
+        <span><i className="fresh"></i> 今回作られたFiber</span>
+      </div>
+      <Tree steps={steps} t={t} />
+    </section>
+  };
+}
+
+function Debugger({ params }: { params: Params }) {
+  const { steps, t, setT } = useSteps();
+  return jsx{
+    <div className="panes">
+      <section className="app">
+        <iframe src={`/target/${params.demo}`}></iframe>
+      </section>
+      {steps.length > 0 ? jsx{ <Viewer steps={steps} t={t} setT={setT} /> } : ""}
+    </div>
+  };
+}
+
+function NotFound() {
+  return jsx{ <p>ページが見つかりません</p> };
+}
+
+const routes: Route[] = [{ pattern: "/debug/:demo", page: Debugger }];
+
+export function DebugPage({ path }: { path: string }) {
+  const current = usePath(path);
+  const { page: Current, params } = findRoute(routes, current) ?? { page: NotFound, params: {} };
+  return jsx{
+    <div>
+      <nav>
+        <Link to="/debug/counter">カウンター</Link> <Link to="/debug/list">並べ替え</Link>
+      </nav>
+      <Current key={current} params={params} />
+    </div>
+  };
+}
