@@ -260,7 +260,7 @@ export function useState<T>(initial: T): [T, (next: T) => void] {
   const hook = hooks[i]; // [!code ++]
 ```
 
-前回の箱は、Fiberを作ったときにもう引き継いでいます。だから、`alternate` を見に行く必要はなくなりました。`i` が `hooks.length` と同じなら、その番号の箱はまだないので、最初の値で作ります。
+前回の箱は、`reconcileChildren`でFiberを作ったときにもう引き継いでいます。だから、`alternate` を見に行く必要はなくなりました。`i` が `hooks.length` と同じなら、その番号の箱はまだないので、最初の値で作ります。
 
 ### 動かしてみる
 
@@ -268,7 +268,7 @@ export function useState<T>(initial: T): [T, (next: T) => void] {
 
 ![カウンターを3回押すと「カウンター: 30」「増やす量: 10」](./img/run-10-hooks.png){.run style="width:304px"}
 
-「カウンター」だけが10ずつ増え、「増やす量」は10のままです。
+「カウンター」だけが10ずつ増え、「増やす量」は10のままですね！
 
 ::: info 補足：`if` の中で `useState` を呼んではいけないのは、なぜ？
 箱を、`hooks` の何番目かでしか見分けていないからです。今書いたコードの、ここで決まります。
@@ -448,7 +448,7 @@ hook.state = count + 1;      // また 0 + 1
 
 `count` は、描画したとき（`useState` を呼んだとき）に一度読んだだけの、ただの数です。箱の中身が変わっても、ついてきません。
 
-つまり、`useState` が間違った動きをしているわけではありません。足りないのは、コンポーネントを書く人（利用者）が「箱の**今の値**に1を足して」と頼む方法です。そこで、`setCount` に、値の代わりに関数も渡せるようにしましょう。こう書けるようになることを目指します。
+つまり、`useState` が間違った動きをしているわけではありません。足りないのは、コンポーネントを書く人が「箱の**今の値**に1を足して」と頼む方法です。そこで、`setCount` に、値の代わりに関数も渡せるようにしましょう。こう書けるようになることを目指します。
 
 ```tsx
 // イメージ
@@ -596,14 +596,14 @@ TypeError: Cannot read properties of null (reading 'hooks')
 
 `renderToString` はFiberを作らないので、箱を置く場所がありません。
 
-ただ、コンポーネントは「状態がほしい」と言っているだけで、置き場所には関心がありません。変わるのは、**だれが描画しているか**です。
+ただ、コンポーネントは「状態がほしい」と言っているだけで、置き場所には関心がありません。サーバーとブラウザで変わるのは、**だれが描画しているか**です。
 
 | 描画する側 | `useState` がすること |
 | --- | --- |
 | `render`（ブラウザ） | Fiberの箱から読み、変わったら描画し直す |
 | `renderToString`（サーバー） | 1回しか描画しないので、最初の値を返すだけ |
 
-そこで、`useState` を**入口**と**中身**に分けます。入口は `mini-react.ts` に置き、中身は、コンポーネントを呼ぶ側が差し込みます。差し込みながらコンポーネントを呼ぶ関数が、`callComponent` です。
+そこで、`useState` を**入口**と**中身**に分けます。入口は `mini-react.ts` に置き、中身は、コンポーネントを呼ぶ側（サーバー・ブラウザ）がそれぞれ差し込みます。
 
 まず、型を用意します。`SetState` は、`render.ts` から引っ越してきます。
 
@@ -629,7 +629,7 @@ export function useState<T>(initial: T): [T, SetState<T>] { // [!code ++]
 } // [!code ++]
 ```
 
-`callComponent` は、コンポーネントを呼ぶ前に中身を入れ、呼び終わったら `null` に戻します。だから、コンポーネントの外で `useState` を呼ぶとエラーになります。`finally` に書いているのは、コンポーネントが途中でエラーを投げたときにも、必ず戻すためです。
+続いて、サーバー・クライアントが`useStateImpl`を差し込むための関数`callComponent`を用意します。`callComponent` は、コンポーネントを呼ぶ前に中身を入れ、呼び終わったら `null` に戻します。すなわち、コンポーネントの外で `useState` を呼ぶとエラーになります。`finally` に書いているのは、コンポーネントが途中でエラーを投げたときにも、必ず戻すためです。
 
 ```ts
 // src/mini-react.ts
@@ -711,7 +711,7 @@ import { useState } from "../src/mini-react"; // [!code ++]
 <div><section><p>count: 0</p><button>+1</button><button>+3</button><button>大きさ</button></section> …… <ul><li>項目 0</li><li>項目 1</li><li>項目 2</li></ul></section></div>
 ```
 
-`Page.mx` は `render.ts` のことも `render-to-string.ts` のことも知らないまま、両方で動くようになりました。
+`Page.mx` は `render.ts` のことも `render-to-string.ts` のことも知らないまま、両方で動くようになりました！
 
 ## まだ残っていること
 

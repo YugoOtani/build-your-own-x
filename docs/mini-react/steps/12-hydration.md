@@ -357,7 +357,7 @@ hydrate(createElement(Page, null), root); // [!code ++]
 
 ![3秒たっても入力欄の hello が残っている。ただし count が 00 になっている](./img/run-12-kept.png){.run style="width:594px"}
 
-今度は、消えません！　フォーカスも残っています。
+今度は消えません！　フォーカスも残っています！
 
 ただ、`count: 0` のはずが、`count: 00` になっています。しかも `+1` を押しても、何も起きません。順番に直します。
 
@@ -367,15 +367,15 @@ hydrate(createElement(Page, null), root); // [!code ++]
 
 `<p>count: {count}</p>` の子は、`"count: "` と `"0"` の2つです。ところがHTMLにすると、境目が消えます。
 
-```txt
-children         "count: "  "0"
-HTML             <p>count: 0</p>
-ブラウザのDOM    "count: 0"
-```
+| | 中身 |
+| --- | --- |
+| `children` | `"count: "` と `"0"` |
+| HTML | `<p>count: 0</p>` |
+| ブラウザのDOM | `"count: 0"` |
 
 1つ目のFiberが `"count: 0"` を丸ごと拾い、2つ目は残っていないので、新しく `"0"` を作って足していました。
 
-HTMLには、画面に出ないものがあります。コメントです。間に挟めば、DOMでも2つに分かれます。子をつなぐときに、このコメントを挟む関数 `renderChildren` を、`renderToString` の下に作ります。
+そこで、コメントを間に挟むことでDOMでも2つに分かれるようにしましょう。HTML化する際に、コメントを挟んで子どうしをつなぐ関数 `renderChildren` を作ります。
 
 ```ts
 // src/render-to-string.ts
@@ -432,7 +432,7 @@ function skipComments(dom: Node | null): Node | null { // [!code ++]
 
 ![3秒たったあとも count: 0 と出ている](./img/run-12-split.png){.run style="width:274px"}
 
-`count: 0` に戻りました。Reactで作られたページのソースに `<!-- -->` がたくさんあるのは、これと同じ理由です。
+`count: 0` に戻りました！　ちなみに、Reactで作られたページのソースに `<!-- -->` がたくさんあるのは、これと同じ理由です。
 
 ## 12-5：イベントを付ける
 
@@ -477,6 +477,8 @@ adopted.push(fiber); // ここで attachEvents を呼べばよさそう
 ここでイベントも付けてしまえば、ためておく必要はなさそうに見えます。
 
 ですが、計算は、途中で捨てられて最初からやり直すことがあります。拾ったときに付けると、やり直した分だけ**二重に付いて**、1回押しただけで何度も動きます。作ったDOMなら一緒に捨てられますが、拾ったDOMは画面に残るからです。
+
+このように、計算の間にするのは、**途中で捨てられても困らない処理だけ**にしています。たとえば `appendChild` もしていますが、つなぐ先は、今回作ったばかりで、まだ画面の外にあるDOMです。もとのFiberの `alternate` を `null` にするのも、もう使わない前々回の木を切り離すだけなので、何度やり直しても困りません。画面のDOMを変えるのは、計算が終わったあとの `commitRoot` だけです。
 :::
 
 それでは、`+1` を押してみましょう。
@@ -655,7 +657,7 @@ renderToString(createElement(Page, props));  // サーバー
 hydrate(createElement(Page, props), root);   // ブラウザ
 ```
 
-だから、ここから書くのは全部、利用者の側のコードです。`render.ts` は変えません。
+だから、`render.ts` や `render-to-string.ts` は変えません。ここから書くのは、ライブラリを**呼ぶ側**のコードです。`ssr.ts`、`server.ts`、`main.ts` は、`Page` とライブラリをつなぐ部分で、ふだんはNext.jsなどが代わりに受け持っています。
 
 まず、サーバーで `props` を作って `Page` に渡します。ブラウザでも同じ `props` が要るので、HTMLと一緒に送れるように、JSONにもしておきます。
 
@@ -751,10 +753,10 @@ export function Page({ renderedAt }: { renderedAt: string }) { // [!code ++]
 
 | | すること |
 | --- | --- |
-| サーバー | 1. 利用者のコードが、`props` を作る |
+| <span style="white-space: nowrap">サーバー</span> | 1. 利用者のコードが、`props` を作る |
 | | 2. `Page` に `props` を渡して、`renderToString` でHTMLを作る |
 | | 3. HTMLと、`props` のJSONを送る |
-| ブラウザ | 4. HTMLを表示する（見えるが、まだ動かない） |
+| <span style="white-space: nowrap">ブラウザ</span> | 4. HTMLを表示する（見えるが、まだ動かない） |
 | | 5. JSONから `props` を読む |
 | | 6. `Page` に同じ `props` を渡して、`hydrate` で画面のDOMを拾う |
 | | 7. あとは、普通の差分更新 |
