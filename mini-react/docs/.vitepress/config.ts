@@ -46,16 +46,18 @@ const sidebar = [
   { text: "付録", items: [{ text: "JSX変換器 minix", link: "/steps/minix" }] },
 ];
 
-// 1行目に「（全部書き換える）」とあるコードは、全部の行を「足した行」として緑にする
+// 1行目が次のどれかなら、全部の行を「足した行」として緑にする
+//   （新しく作る）・（全部書き換える）・「-- Parser.hs の続き」（付録のminix）
+const isAllAdded = (source: string) =>
+  /（新しく作る）|（全部書き換える）|^-- \S+ の続き$/.test(source.split("\n")[0].trim());
+
 const wholeFileIsAdded = {
   name: "whole-file-is-added",
   line(this: any, node: any, line: number) {
-    const isRewrite = this.source.split("\n")[0].includes("（全部書き換える）");
-    if (isRewrite && line > 1) this.addClassToHast(node, ["diff", "add"]);
+    if (isAllAdded(this.source) && line > 1) this.addClassToHast(node, ["diff", "add"]);
   },
   pre(this: any, node: any) {
-    const isRewrite = this.source.split("\n")[0].includes("（全部書き換える）");
-    if (isRewrite) this.addClassToHast(node, "has-diff");
+    if (isAllAdded(this.source)) this.addClassToHast(node, "has-diff");
   },
 };
 

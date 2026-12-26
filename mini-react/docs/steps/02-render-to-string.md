@@ -10,7 +10,7 @@
 
 図の右下です。先に `render` を作ってもよいのですが、文字列のほうがDOMより簡単なので、オブジェクトのたどり方に慣れるために先に作ります。
 
-文字列を作るだけなら、ブラウザは要りません。サーバーでHTMLを作って送る方法（サーバーサイドレンダリング、SSR）の原型になります。
+文字列を作るだけなら、ブラウザは要りません。サーバーでHTMLを作って送る方法（SSR）の原型になります。
 
 次の順に作ります。
 
@@ -171,7 +171,7 @@ function renderAttrs(props: Props): string {
 1. **HTMLとして読ませる**：どんな見た目になるかを見る
 2. **ただの文字として出す**：どんなHTMLの文字列ができたかを見る
 
-`.title` に色を付けるCSSも足しておきます。`class` が効いているかを、色で確かめるためです。
+`class` が効いているかを色で確かめるため、`.title` に色を付けるCSSも足しておきます。
 
 ```ts
 // src/main.ts（新しく作る）
@@ -197,13 +197,9 @@ document.getElementById("root")!.append(view, pre);
 
 書けたら、ブラウザで開きます。
 
-```sh
-npm run dev
-```
+![赤い見出しと箇条書きの下に、HTMLの文字列が出ている](./img/run-02-view.png){.run style="width:564px"}
 
 上がHTMLとして読ませたもの、下が同じ文字列をそのまま出したものです。見出しが赤いので、`class` も効いています。
-
-![赤い見出しと箇条書きの下に、HTMLの文字列が出ている](./img/run-02-view.png){.run style="width:564px"}
 
 ## 2-4：文字がタグに化ける
 
@@ -308,7 +304,14 @@ sh gen.sh && npx tsx src/ssr.ts
 2行目の、`<input>` のあたりを見てみましょう。
 
 ```html
-<input id="agree" type="checkbox" checked="true" disabled="false" onClick="()=&gt;alert(&quot;hi&quot;)"></input><br></br>
+<input 
+  id="agree" 
+  type="checkbox" 
+  checked="true" 
+  disabled="false" 
+  onClick="()=&gt;alert(&quot;hi&quot;)">
+</input>
+<br></br>
 ```
 
 おかしなところが3つあります。
@@ -376,10 +379,14 @@ sh gen.sh && npx tsx src/ssr.ts
 2行目は、こうなりました。
 
 ```html
-<p data-id="form"><label for="agree">同意する</label><input id="agree" type="checkbox" checked><br></p>
+<p data-id="form">
+  <label for="agree">同意する</label>
+  <input id="agree" type="checkbox" checked>
+  <br>
+</p>
 ```
 
-きれいになりました。
+きれいになりましたね！
 
 ## まだ残っていること
 
