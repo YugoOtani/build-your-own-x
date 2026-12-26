@@ -1,0 +1,156 @@
+use crate::bytecode::{Function, Instr};
+use crate::value::Value;
+
+const MAX_REGISTERS: usize = 64 * 1024;
+// 1フレームあたりのレジスタ個数の最大値.
+const MAX_REGISTERS_PER_CALL: usize = 256; // u8
+const MAX_FRAMES: usize = 10_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VmError {
+    TypeMismatch,
+    IntOverflow,
+    StackOverflow, // レジスタの個数が足りない
+}
+
+pub struct Vm {
+    registers: Box<[Value]>,
+    frames: Vec<Frame>,
+}
+
+struct Frame {
+    function: usize,  // 実行中の関数の番号
+    pc: usize,        // 次に実行する命令
+    base: usize,      // この呼び出しの r0 が、レジスタ全体の何番目か
+    return_to: usize, // 戻り値を入れる、呼び出し元のレジスタ（全体での番号）
+}
+
+
+impl Vm {
+    pub fn new() -> Vm {
+        // 再確保でアドレスが変わらないようにする
+        let registers = vec![Value::NIL; MAX_REGISTERS].into_boxed_slice();
+        Vm { registers, frames: Vec::new() }
+    }
+
+    pub fn run(&mut self, functions: &[Function], args: &[Value]) -> Result<Value, VmError> {
+        self.registers[..args.len()].copy_from_slice(args);
+        self.frames.clear();
+        self.frames.push(Frame { function: 0, pc: 0, base: 0, return_to: 0 });
+        loop {
+            let frame = self.current_frame();
+            let instr = functions[frame.function].code[frame.pc];
+            frame.pc += 1;
+            match instr {
+                Instr::LoadInt { dst, value } => {
+                    self.write(dst, int(value as i64)?);
+                }
+                Instr::Add { dst, a, b } => {
+                    let sum = add(self.read(a), self.read(b))?;
+                    self.write(dst, sum);
+                }
+                Instr::Le { dst, a, b } => {
+                    let result = le(self.read(a), self.read(b))?;
+                    self.write(dst, result);
+                }
+                Instr::JumpIfFalse { cond, target } => {
+                    let holds = expect_bool(self.read(cond))?;
+                    if !holds {
+                        self.current_frame().pc = target as usize;
+                    }
+                }
+                Instr::Jump { target } => self.current_frame().pc = target as usize,
+                Instr::Call { dst, function, first_arg } => {
+                    let base = self.index(first_arg);
+                    let return_to = self.index(dst);
+                    self.check_room(base)?;
+                    self.frames.push(Frame { function: function as usize, pc: 0, base, return_to });
+                }
+                Instr::Return { src } => {
+                    let result = self.read(src);
+                    let finished = self.frames.pop().unwrap();
+                    if self.frames.is_empty() {
+                        return Ok(result);
+                    }
+                    self.registers[finished.return_to] = result;
+                }
+            }
+        }
+    }
+
+    fn check_room(&self, base: usize) -> Result<(), VmError> {
+        let has_registers = base + MAX_REGISTERS_PER_CALL <= MAX_REGISTERS;
+        let has_frames = self.frames.len() < MAX_FRAMES;
+        if has_registers && has_frames { Ok(()) } else { Err(VmError::StackOverflow) }
+    }
+
+    fn read(&self, register: u8) -> Value {
+        self.registers[self.index(register)] 
+    }
+
+    fn write(&mut self, register: u8, value: Value) {
+        let index = self.index(register);
+        self.registers[index] = value;
+    }
+
+    fn index(&self, register: u8) -> usize {
+        self.frames.last().unwrap().base + register as usize
+    }
+
+    fn current_frame(&mut self) -> &mut Frame {
+        self.frames.last_mut().unwrap()
+    }
+}
+
+fn int(n: i64) -> Result<Value, VmError> {
+    Value::from_int(n).ok_or(VmError::IntOverflow)
+}
+
+fn expect_int(value: Value) -> Result<i64, VmError> {
+    value.as_int().ok_or(VmError::TypeMismatch)
+}
+
+fn expect_bool(value: Value) -> Result<bool, VmError> {
+    value.as_bool().ok_or(VmError::TypeMismatch)
+}
+
+fn add(a: Value, b: Value) -> Result<Value, VmError> {
+    int(expect_int(a)? + expect_int(b)?) // 63ビット同士なのでホスト言語側ではオーバーフローしない
+}
+
+fn le(a: Value, b: Value) -> Result<Value, VmError> {
+    Ok(Value::from_bool(expect_int(a)? <= expect_int(b)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::programs;
+
+    fn n(value: i64) -> Value {
+        Value::from_int(value).unwrap()
+    }
+
+    fn run(function: Function, args: &[Value]) -> Result<Value, VmError> {
+        Vm::new().run(&[function], args)
+    }
+
+    #[test]
+    fn loops() {
+        assert_eq!(run(programs::sum(), &[n(100)]), Ok(n(5050)));
+        assert_eq!(run(programs::sum(), &[n(0)]), Ok(n(0)));
+    }
+
+    #[test]
+    fn recursion() {
+        assert_eq!(run(programs::fib(), &[n(20)]), Ok(n(6765)));
+    }
+
+    #[test]
+    fn errors() {
+        let max = n((1 << 62) - 1);
+        assert_eq!(run(programs::add(), &[Value::TRUE, n(1)]), Err(VmError::TypeMismatch));
+        assert_eq!(run(programs::add(), &[max, n(1)]), Err(VmError::IntOverflow));
+        assert_eq!(run(programs::forever(), &[]), Err(VmError::StackOverflow));
+    }
+}
