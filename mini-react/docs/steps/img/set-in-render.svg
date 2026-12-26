@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 176" width="480" height="176">
+  <title>コンポーネントの中でsetCountを呼ぶと、nextUnitOfWorkに入った木2が、木1の続きで上書きされる</title>
+  <style>
+    text { font: 15px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; fill: #1f2328; }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 14px; font-weight: 700; }
+    .mid { text-anchor: middle; }
+    .sub { fill: #57606a; font-size: 12px; }
+    .bold { font-weight: 700; }
+    rect, path { fill: none; stroke: #6b7280; stroke-width: 1.5; }
+    .bg { fill: #fff; stroke: none; }
+    .lane { fill: #f6f8fa; stroke: none; } .w { fill: #fff; }
+    .new { stroke: #2563eb; } .t-new { fill: #2563eb; }
+    .t-del { fill: #dc2626; text-decoration: line-through; }
+    .arrow { marker-end: url(#a); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#6b7280;stroke:none"/></marker></defs>
+  <rect class="bg" width="480" height="176" rx="8"/>
+  <rect class="lane" x="12" y="12" width="148" height="152" rx="8"/><rect class="lane" x="166" y="12" width="148" height="152" rx="8"/><rect class="lane" x="320" y="12" width="148" height="152" rx="8"/>
+  <text class="code mid" x="86" y="38">Count()</text><text class="code mid" x="240" y="38">setCount(10)</text><text class="code mid" x="394" y="38">return</text>
+  <text class="sub mid" x="86" y="70">nextUnitOfWork</text><text class="sub mid" x="240" y="70">nextUnitOfWork</text><text class="sub mid" x="394" y="70">nextUnitOfWork</text>
+  <rect class="w" x="26" y="80" width="120" height="66" rx="6"/><text class="mid" x="86" y="118">木1の Count</text>
+  <rect class="w new" x="180" y="80" width="120" height="66" rx="6"/><text class="mid bold t-new" x="240" y="118">木2の ROOT</text>
+  <rect class="w" x="334" y="80" width="120" height="66" rx="6"/><text class="mid t-del" x="394" y="105">木2の ROOT</text><text class="mid bold" x="394" y="133">木1の続き</text>
+  <path class="arrow" d="M146 113 H177"/><path class="arrow" d="M300 113 H331"/>
+</svg>

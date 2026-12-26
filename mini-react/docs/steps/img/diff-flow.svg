@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 228" width="480" height="228">
+  <title>新しい要素と前回のFiberを比べ、changedとdeletedに書き出し、commitで画面に反映する</title>
+  <style>
+    text { font: 15px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; fill: #1f2328; }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 14px; }
+    .mid { text-anchor: middle; }
+    .sub { fill: #57606a; font-size: 13px; }
+    .bold { font-weight: 700; }
+    rect, path { fill: none; stroke: #6b7280; stroke-width: 1.5; }
+    .bg { fill: #fff; stroke: none; }
+    .new { stroke: #2563eb; } .dom { stroke: #15803d; } .del { stroke: #dc2626; }
+    .t-new { fill: #2563eb; } .t-dom { fill: #15803d; } .t-del { fill: #dc2626; }
+    .arrow { marker-end: url(#a); }
+    .dash { stroke-dasharray: 5 4; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#6b7280;stroke:none"/></marker></defs>
+  <rect class="bg" width="480" height="228" rx="8"/>
+  <rect class="new" x="16" y="20" width="130" height="42" rx="6"/>
+  <text class="mid " x="81" y="46">新しい要素</text>
+  <rect class="" x="16" y="92" width="130" height="42" rx="6"/>
+  <text class="mid " x="81" y="118">前回のFiber</text>
+  <rect class="new" x="210" y="56" width="90" height="42" rx="6"/>
+  <text class="mid " x="255" y="82">比べる</text>
+  <path class="arrow " d="M146 41 H178 V70 H206"/>
+  <path class="arrow " d="M146 113 H178 V84 H206"/>
+  <rect class="new" x="344" y="40" width="110" height="74" rx="6"/>
+  <text class="mid code" x="399" y="70">changed</text>
+  <text class="mid code" x="399" y="98">deleted</text>
+  <path class="arrow " d="M300 77 H340"/>
+  <path class="arrow " d="M399 114 V166"/>
+  <text text-anchor="end" class="code" x="387" y="146">commit</text>
+  <rect class="dom" x="334" y="170" width="130" height="42" rx="6"/>
+  <text class="mid " x="399" y="196">画面のDOM</text>
+  <text class="sub" x="16" y="178">上の段は計算。5msごとに中断できる</text>
+  <text class="sub" x="16" y="202">下の段は反映。一気にやる</text>
+  <text class="mid t-new bold" x="81" y="150">8-1</text>
+  <text class="mid t-new bold" x="255" y="116">8-1</text>
+  <text class="mid t-new bold" x="399" y="32">8-2、8-3</text>
+  <text class="mid t-new bold" x="440" y="146">8-2〜4</text>
+</svg>

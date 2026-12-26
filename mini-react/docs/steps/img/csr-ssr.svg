@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 790" width="480" height="790">
+  <title>CSRとSSRで、どの関数がどこで動くか</title>
+  <style>
+    text { font: 15px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; fill: #1f2328; }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 14px; }
+    .mid { text-anchor: middle; }
+    .sub { fill: #57606a; font-size: 13px; }
+    .bold { font-weight: 700; }
+    rect, path { fill: none; stroke: #6b7280; stroke-width: 1.5; }
+    .bg { fill: #fff; stroke: none; }
+    .new { stroke: #2563eb; } .dom { stroke: #15803d; } .del { stroke: #dc2626; }
+    .t-new { fill: #2563eb; } .t-dom { fill: #15803d; } .t-del { fill: #dc2626; }
+    .fn { stroke: #2563eb; stroke-width: 2; } .btn { fill: #15803d; stroke: #15803d; } .w { fill: #fff; } .lane { fill: #f6f8fa; stroke: none; }
+    .arrow { marker-end: url(#a); }
+    .dash { stroke-dasharray: 5 4; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#6b7280;stroke:none"/></marker></defs>
+  <rect class="bg" width="480" height="790" rx="8"/>
+  <text class="bold" style="font-size:18px" x="16" y="32">CSR</text>
+  <rect class="lane" x="16" y="44" width="192" height="288" rx="6"/><rect class="lane" x="232" y="44" width="232" height="288" rx="6"/>
+  <g transform="translate(66 54)"><rect x="0" y="0" width="16" height="6" rx="1.5"/><rect x="0" y="8" width="16" height="6" rx="1.5"/><text x="24" y="13">サーバー</text></g>
+  <g transform="translate(294 54)"><rect x="0" y="0" width="18" height="11" rx="1.5"/><path d="M6 14h6M9 11v3"/><text x="26" y="13">ブラウザ</text></g>
+  <path class="w" d="M40 90 h132 l12 12 v24 h-144 z M172 90 v12 h12"/><text class="mid " x="112" y="113.0">空のHTML</text>
+  <path class="arrow" d="M184 108 H265"/>
+  <rect class="dom w" x="268" y="80" width="96" height="56" rx="4"/><path class="dom" d="M268 92 h96"/>
+  <text class="bold sub" x="374" y="114.0">真っ白</text>
+  <path class="w" d="M40 158 h132 l12 12 v24 h-144 z M172 158 v12 h12"/><text class="mid " x="112" y="181.0">JS</text>
+  <path class="arrow" d="M184 176 H265"/>
+  <rect class="fn w" x="268" y="160" width="144" height="32" rx="16"/><text class="mid code bold t-new" x="340" y="181">createElement</text>
+  <path class="arrow" d="M340 192 v17"/>
+  <rect class="fn w" x="268" y="212" width="144" height="32" rx="16"/><text class="mid code bold t-new" x="340" y="233">render</text>
+  <path class="arrow" d="M316 244 v17"/>
+  <rect class="dom w" x="268" y="264" width="96" height="56" rx="4"/><path class="dom" d="M268 276 h96"/>
+  <rect class="btn" x="284" y="285" width="64" height="25" rx="5"/><text class="mid" style="font-size:13px;fill:#fff" x="316" y="302">いいね</text>
+  <text class="bold t-dom" x="374" y="288.0">見える</text>
+  <text class="bold t-dom" x="374" y="308.0">押せる</text>
+  <text class="bold" style="font-size:18px" x="16" y="370">SSR</text>
+  <rect class="lane" x="16" y="382" width="192" height="392" rx="6"/><rect class="lane" x="232" y="382" width="232" height="392" rx="6"/>
+  <g transform="translate(66 392)"><rect x="0" y="0" width="16" height="6" rx="1.5"/><rect x="0" y="8" width="16" height="6" rx="1.5"/><text x="24" y="13">サーバー</text></g>
+  <g transform="translate(294 392)"><rect x="0" y="0" width="18" height="11" rx="1.5"/><path d="M6 14h6M9 11v3"/><text x="26" y="13">ブラウザ</text></g>
+  <rect class="fn w" x="40" y="418" width="144" height="32" rx="16"/><text class="mid code bold t-new" x="112" y="439">createElement</text>
+  <path class="arrow" d="M112 450 v17"/>
+  <rect class="fn w" x="40" y="470" width="144" height="32" rx="16"/><text class="mid code bold t-new" x="112" y="491">renderToString</text>
+  <path class="arrow" d="M112 502 v27"/>
+  <path class="w" d="M40 532 h132 l12 12 v24 h-144 z M172 532 v12 h12"/><text class="mid " x="112" y="555.0">中身入りのHTML</text>
+  <path class="arrow" d="M184 550 H265"/>
+  <rect class="dom w" x="268" y="522" width="96" height="56" rx="4"/><path class="dom" d="M268 534 h96"/>
+  <rect class="dom dash" x="284" y="543" width="64" height="25" rx="5"/><text class="mid" style="font-size:13px;fill:#15803d" x="316" y="560">いいね</text>
+  <text class="bold t-dom" x="374" y="556.0">見える</text>
+  <path class="w" d="M40 600 h132 l12 12 v24 h-144 z M172 600 v12 h12"/><text class="mid " x="112" y="623.0">JS</text>
+  <path class="arrow" d="M184 618 H265"/>
+  <rect class="fn w" x="268" y="602" width="144" height="32" rx="16"/><text class="mid code bold t-new" x="340" y="623">createElement</text>
+  <path class="arrow" d="M340 634 v17"/>
+  <rect class="fn w" x="268" y="654" width="144" height="32" rx="16"/><text class="mid code bold t-new" x="340" y="675">hydrate</text>
+  <path class="arrow" d="M316 686 v17"/>
+  <rect class="dom w" x="268" y="706" width="96" height="56" rx="4"/><path class="dom" d="M268 718 h96"/>
+  <rect class="btn" x="284" y="727" width="64" height="25" rx="5"/><text class="mid" style="font-size:13px;fill:#fff" x="316" y="744">いいね</text>
+  <text class="bold t-dom" x="374" y="740.0">押せる</text>
+</svg>

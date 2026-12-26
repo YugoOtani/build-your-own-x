@@ -1,0 +1,21 @@
+/* 静止図（steps/img/*.svg）の幅 */
+.vp-doc img { width: 100%; max-width: 480px; margin: 24px 0; border: 1px solid var(--vp-c-divider); border-radius: 8px; }
+
+/* 実行結果の画像（steps/img/run-*.png）。幅は、それぞれの画像に書いてある */
+.vp-doc img.run { width: auto; max-width: 100%; margin: 20px 0; border: 0; border-radius: 0; }
+
+/* 全体図で、今のステップを塗る色と、その上の文字色 */
+:root { --ov-now: #1d4ed8; --ov-on: #ffffff; }
+.dark { --ov-now: #93b4ff; --ov-on: #111827; }
+
+/* 動く図の色：青＝計算、緑＝画面のDOM */
+:root { --f-new: #2563eb; --f-dom: #15803d; }
+.dark { --f-new: #7aa7ff; --f-dom: #5fce85; }
+
+/* 表の1列目（「8-1」など）が、スマホで1文字ずつ折れないようにする */
+.vp-doc td:first-child { min-width: 4.6em; }
+
+/* スマホでは、表の余白を詰めて、文の列を広くする */
+@media (max-width: 640px) {
+  .vp-doc th, .vp-doc td { padding: 8px 9px; }
+}

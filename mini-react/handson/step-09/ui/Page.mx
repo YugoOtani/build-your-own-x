@@ -1,0 +1,52 @@
+import * as MiniReact from "../src/mini-react";
+
+// 画面に関係する値
+export type State = { count: number; text: string; items: string[]; big: boolean };
+
+// 状態を変える操作
+export type Actions = {
+  increment: () => void;
+  setText: (text: string) => void;
+  removeItem: () => void;
+  toggleBig: () => void;
+};
+
+// 数の表示
+function Count({ count, big }: { count: number; big: boolean }) {
+  return big
+    ? jsx{ <h1>count: {count}</h1> }
+    : jsx{ <p>count: {count}</p> };
+}
+
+// 名前の入力欄
+function NameInput({ text, setText }: { text: string; setText: (text: string) => void }) {
+  return jsx{
+    <p>
+      <input
+        value={text}
+        onInput={(e: Event) => setText((e.target as HTMLInputElement).value)} />
+    </p>
+  };
+}
+
+// 一覧の1行
+function Item({ text }: { text: string }) {
+  return jsx{ <li>{text}</li> };
+}
+
+// 画面全体
+export function Page({ state, actions }: { state: State; actions: Actions }) {
+  return jsx{
+    <div>
+      <Count count={state.count} big={state.big} />
+      <button onClick={actions.increment}>+1</button>
+      <button onClick={actions.toggleBig}>大きさ</button>
+      <button onClick={actions.removeItem}>1件消す</button>
+      <NameInput text={state.text} setText={actions.setText} />
+      <p>こんにちは、{state.text}</p>
+      <ul>
+        {state.items.map((x) => jsx{ <Item text={x} /> })}
+      </ul>
+    </div>
+  };
+}

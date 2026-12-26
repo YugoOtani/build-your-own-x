@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 190" width="480" height="190">
+  <title>Fiberの3本のつながり</title>
+  <style>
+    text { font: 15px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; fill: #1f2328; }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 14px; }
+    .mid { text-anchor: middle; }
+    .sub { fill: #57606a; font-size: 13px; }
+    .bold { font-weight: 700; }
+    rect, path { fill: none; stroke: #6b7280; stroke-width: 1.5; }
+    .bg { fill: #fff; stroke: none; }
+    .new { stroke: #2563eb; } .dom { stroke: #15803d; } .del { stroke: #dc2626; }
+    .t-new { fill: #2563eb; } .t-dom { fill: #15803d; } .t-del { fill: #dc2626; }
+    .arrow { marker-end: url(#a); }
+    .dash { stroke-dasharray: 5 4; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#6b7280;stroke:none"/></marker></defs>
+  <rect class="bg" width="480" height="190" rx="8"/>
+  <rect class="" x="110" y="16" width="110" height="38" rx="6"/><text class="mid code" x="165" y="40">div</text>
+  <rect class="" x="110" y="136" width="110" height="38" rx="6"/><text class="mid code" x="165" y="160">p</text>
+  <rect class="" x="330" y="136" width="110" height="38" rx="6"/><text class="mid code" x="385" y="160">button</text>
+  <path class="arrow new" d="M150 54 V132"/><text class="t-new" x="84" y="98">child</text>
+  <path class="arrow new" d="M220 148 H326"/><text class="t-new mid" x="273" y="138">sibling</text>
+  <path class="arrow dash" d="M186 136 V58"/><path class="arrow dash" d="M385 136 V35 H224"/><text class="sub" x="196" y="98">parent</text><text class="sub" x="396" y="90">parent</text>
+</svg>

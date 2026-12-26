@@ -1,0 +1,29 @@
+import * as MiniReact from "../src/mini-react";
+
+// 画面に関係する値
+export type State = { count: number; text: string; items: string[] };
+
+// 状態を変える操作
+export type Actions = {
+  increment: () => void;
+  setText: (text: string) => void;
+};
+
+// 状態を受け取って、画面のオブジェクトを返す
+export function pageView(state: State, actions: Actions) {
+  return jsx{
+    <div>
+      <p>count: {state.count}</p>
+      <button onClick={actions.increment}>+1</button>
+      <p>
+        <input
+          value={state.text}
+          onInput={(e: Event) => actions.setText((e.target as HTMLInputElement).value)} />
+      </p>
+      <p>こんにちは、{state.text}</p>
+      <ul>
+        {state.items.map((x) => jsx{ <li>{x}</li> })}
+      </ul>
+    </div>
+  };
+}

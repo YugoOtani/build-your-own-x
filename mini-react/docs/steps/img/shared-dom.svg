@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 210" width="480" height="210">
+  <title>前回と今回のbuttonのFiberが、同じ1つの画面のDOMを指している</title>
+  <style>
+    text { font: 15px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; fill: #1f2328; }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 14px; }
+    .mid { text-anchor: middle; }
+    .sub { fill: #57606a; font-size: 13px; }
+    .bold { font-weight: 700; }
+    rect, path { fill: none; stroke: #6b7280; stroke-width: 1.5; }
+    .bg { fill: #fff; stroke: none; }
+    .new { stroke: #2563eb; } .dom { stroke: #15803d; } .del { stroke: #dc2626; }
+    .t-new { fill: #2563eb; } .t-dom { fill: #15803d; } .t-del { fill: #dc2626; }
+    .arrow { marker-end: url(#a); }
+    .dash { stroke-dasharray: 5 4; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#6b7280;stroke:none"/></marker></defs>
+  <rect class="bg" width="480" height="210" rx="8"/>
+  <text class="sub" x="16" y="26">前回のFiber</text>
+  <rect class="" x="16" y="36" width="190" height="42" rx="6"/>
+  <text class="mid code" x="111" y="62">button, dom: ●</text>
+  <rect class="new" x="16" y="130" width="190" height="42" rx="6"/>
+  <text class="mid code" x="111" y="156">button, dom: ●</text>
+  <text class="t-new" x="16" y="194">今回のFiber（新しく作った）</text>
+  <path class="arrow new" d="M50 130 V82"/>
+  <text class="code t-new" x="60" y="111">alternate</text>
+  <rect class="dom" x="324" y="83" width="140" height="42" rx="6"/>
+  <text class="mid code" x="394" y="109">&lt;button&gt;</text>
+  <text class="mid t-dom" x="394" y="148">画面のDOM</text>
+  <text class="mid t-dom" x="394" y="168">（1つだけ）</text>
+  <path class="arrow " d="M206 57 H264 V97 H320"/>
+  <path class="arrow new" d="M206 151 H264 V111 H320"/>
+</svg>

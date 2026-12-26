@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 432" width="480" height="432">
+  <title>消すFiberが見つかる2つの場合</title>
+  <style>
+    text { font: 15px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; fill: #1f2328; }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 14px; }
+    .mid { text-anchor: middle; }
+    .sub { fill: #57606a; font-size: 13px; }
+    .bold { font-weight: 700; }
+    rect, path { fill: none; stroke: #6b7280; stroke-width: 1.5; }
+    .bg { fill: #fff; stroke: none; }
+    .new { stroke: #2563eb; } .dom { stroke: #15803d; } .del { stroke: #dc2626; }
+    .t-new { fill: #2563eb; } .t-dom { fill: #15803d; } .t-del { fill: #dc2626; }
+    .arrow { marker-end: url(#a); }
+    .dash { stroke-dasharray: 5 4; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#6b7280;stroke:none"/></marker></defs>
+  <rect class="bg" width="480" height="432" rx="8"/>
+  <text class="bold" x="16" y="26">1. 種類が違う：for の中で見つかる</text>
+  <text class="sub" x="16" y="48">「大きさ」を押して、div の子を走査するとき</text>
+  <text class="t-new" x="16" y="90">新しい子</text>
+  <text class="sub" x="16" y="170">前回の子</text>
+  <path class="del dash" d="M154 104 V146"/>
+  <text class="t-del" x="162" y="130">違う</text>
+  <rect class="del" x="104" y="146" width="100" height="38" rx="6"/>
+  <text class="mid code" x="154" y="170">p</text>
+  <path class="" d="M276 104 V146"/>
+  <text class="sub" x="284" y="130">同じ</text>
+  <rect class="" x="226" y="146" width="100" height="38" rx="6"/>
+  <text class="mid code" x="276" y="170">button</text>
+  <path class="" d="M398 104 V146"/>
+  <text class="sub" x="406" y="130">同じ</text>
+  <rect class="" x="348" y="146" width="100" height="38" rx="6"/>
+  <text class="mid code" x="398" y="170">button</text>
+  <rect class="new" x="104" y="66" width="100" height="38" rx="6"/>
+  <text class="mid code" x="154" y="90">h1</text>
+  <rect class="new" x="226" y="66" width="100" height="38" rx="6"/>
+  <text class="mid code" x="276" y="90">button</text>
+  <rect class="new" x="348" y="66" width="100" height="38" rx="6"/>
+  <text class="mid code" x="398" y="90">button</text>
+  <text class="bold" x="16" y="226">2. 相手がいない：for の後で見つかる</text>
+  <text class="sub" x="16" y="248">「1件消す」を押して、ul の子を走査するとき</text>
+  <text class="t-new" x="16" y="290">新しい子</text>
+  <text class="sub" x="16" y="370">前回の子</text>
+  <path class="" d="M154 304 V346"/>
+  <text class="sub" x="162" y="330">同じ</text>
+  <rect class="" x="104" y="346" width="100" height="38" rx="6"/>
+  <text class="mid code" x="154" y="370">li 0</text>
+  <path class="" d="M276 304 V346"/>
+  <text class="sub" x="284" y="330">同じ</text>
+  <rect class="" x="226" y="346" width="100" height="38" rx="6"/>
+  <text class="mid code" x="276" y="370">li 1</text>
+  <rect class="del" x="348" y="346" width="100" height="38" rx="6"/>
+  <text class="mid code" x="398" y="370">li 2</text>
+  <rect class="new" x="104" y="266" width="100" height="38" rx="6"/>
+  <text class="mid code" x="154" y="290">li 0</text>
+  <rect class="new" x="226" y="266" width="100" height="38" rx="6"/>
+  <text class="mid code" x="276" y="290">li 1</text>
+  <text class="t-del" x="16" y="416">赤い枠が deleted に入る</text>
+</svg>

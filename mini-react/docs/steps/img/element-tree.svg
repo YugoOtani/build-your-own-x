@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 266" width="480" height="266">
+  <title>createElementが返すオブジェクト。divの下にh1とp、その下に文字の子がある</title>
+  <style>
+    text { font: 15px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; fill: #1f2328; }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 14px; }
+    .mid { text-anchor: middle; }
+    .sub { fill: #57606a; font-size: 13px; }
+    .bold { font-weight: 700; }
+    rect, path { fill: none; stroke: #6b7280; stroke-width: 1.5; }
+    .bg { fill: #fff; stroke: none; }
+    .new { stroke: #2563eb; } .dom { stroke: #15803d; } .del { stroke: #dc2626; }
+    .t-new { fill: #2563eb; } .t-dom { fill: #15803d; } .t-del { fill: #dc2626; }
+    .arrow { marker-end: url(#a); }
+    .dash { stroke-dasharray: 5 4; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#6b7280;stroke:none"/></marker></defs>
+  <rect class="bg" width="480" height="266" rx="8"/>
+  <rect class="" x="180" y="16" width="120" height="40" rx="6"/>
+  <text class="mid code" x="240" y="41">div</text>
+  <rect class="" x="70" y="96" width="110" height="40" rx="6"/>
+  <text class="mid code" x="125" y="121">h1</text>
+  <rect class="" x="300" y="96" width="110" height="40" rx="6"/>
+  <text class="mid code" x="355" y="121">p</text>
+  <path d="M240 56 V76 H125 V96"/>
+  <path d="M240 56 V76 H355 V96"/>
+  <path d="M125 136 V176"/>
+  <path d="M355 136 V156 H285 V176"/>
+  <path d="M355 156 H415 V176"/>
+  <rect class="new" x="65" y="176" width="120" height="40" rx="6"/>
+  <text class="mid code" x="125" y="201">"Hello"</text>
+  <rect class="new" x="225" y="176" width="120" height="40" rx="6"/>
+  <text class="mid code" x="285" y="201">"count: "</text>
+  <rect class="new" x="375" y="176" width="80" height="40" rx="6"/>
+  <text class="mid code" x="415" y="201">"1"</text>
+  <text class="t-new" x="16" y="248">青い枠が TEXT_ELEMENT（文字の子）</text>
+</svg>

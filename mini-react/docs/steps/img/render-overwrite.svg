@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 220" width="480" height="220">
+  <title>予約は1通のまま、nextUnitOfWorkだけが木1から木2に変わり、workLoopは木2を読む</title>
+  <style>
+    text { font: 15px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; fill: #1f2328; }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 14px; }
+    .mid { text-anchor: middle; }
+    .sub { fill: #57606a; font-size: 13px; }
+    .bold { font-weight: 700; }
+    rect, path { fill: none; stroke: #6b7280; stroke-width: 1.5; }
+    .bg { fill: #fff; stroke: none; }
+    .new { stroke: #2563eb; } .dom { stroke: #15803d; } .del { stroke: #dc2626; }
+    .t-new { fill: #2563eb; } .t-dom { fill: #15803d; } .t-del { fill: #dc2626; }
+    .lane{fill:#f6f8fa;stroke:none} .w{fill:#fff}
+    .msg { stroke:#2563eb; marker-end:url(#b); stroke-dasharray:5 4; }
+    .arrow { marker-end: url(#a); }
+    .dash { stroke-dasharray: 5 4; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#6b7280;stroke:none"/></marker><marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#2563eb;stroke:none"/></marker></defs>
+  <rect class="bg" width="480" height="220" rx="8"/>
+  <rect class="lane" x="12" y="12" width="148" height="196" rx="8"/><text class="code mid" x="86" y="35" style="font-weight:700">render(el1)</text><rect class="lane" x="166" y="12" width="148" height="196" rx="8"/><text class="code mid" x="240" y="35" style="font-weight:700">render(el2)</text><rect class="lane" x="320" y="12" width="148" height="196" rx="8"/><text class="code mid" x="394" y="35" style="font-weight:700">workLoop()</text>
+  <text class="sub mid" x="86" y="62" style="font-size:12px">タスクの列</text><text class="sub mid" x="240" y="62" style="font-size:12px">タスクの列</text><text class="sub mid" x="394" y="62" style="font-size:12px">タスクの列</text>
+  <rect class="w new" x="26" y="70" width="120" height="40" rx="6"/><rect class="new" x="48" y="80" width="28" height="20" rx="2"/><path class="new" d="M48 81 L62 92 L76 81"/><text class="code sub" x="84" y="95" style="font-size:12px">null</text><rect class="w " x="180" y="70" width="120" height="40" rx="6"/><rect class="new" x="202" y="80" width="28" height="20" rx="2"/><path class="new" d="M202 81 L216 92 L230 81"/><text class="code sub" x="238" y="95" style="font-size:12px">null</text><rect class="w " x="334" y="70" width="120" height="40" rx="6"/><text class="mid sub" x="394" y="95">空</text>
+  <text class="sub mid" x="86" y="142" style="font-size:12px">nextUnitOfWork</text><text class="sub mid" x="240" y="142" style="font-size:12px">nextUnitOfWork</text><text class="sub mid" x="394" y="142" style="font-size:12px">nextUnitOfWork</text>
+  <rect class="w new" x="26" y="150" width="120" height="40" rx="6"/><text class="mid" x="86" y="176">木1</text>
+  <rect class="w new" x="180" y="150" width="120" height="40" rx="6"/><text class="mid sub" x="216" y="175" style="text-decoration:line-through">木1</text><text class="mid bold" x="262" y="176">木2</text>
+  <rect class="w " x="334" y="150" width="120" height="40" rx="6"/><text class="mid bold" x="394" y="176">木2</text>
+  <path class="arrow" d="M146 90 H177"/><path class="arrow" d="M300 90 H331"/>
+  <path class="arrow" d="M146 170 H177"/><path class="arrow" d="M300 170 H331"/>
+</svg>

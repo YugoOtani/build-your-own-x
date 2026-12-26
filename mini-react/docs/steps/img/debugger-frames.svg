@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 256" width="480" height="256">
+  <title>見る側と見られる側を分ける</title>
+  <style>
+    text { font: 15px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; fill: #1f2328; }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 14px; }
+    .mid { text-anchor: middle; }
+    .sub { fill: #57606a; font-size: 13px; }
+    .bold { font-weight: 700; }
+    rect, path { fill: none; stroke: #6b7280; stroke-width: 1.5; }
+    .bg { fill: #fff; stroke: none; }
+    .new { stroke: #2563eb; } .dom { stroke: #15803d; } .del { stroke: #dc2626; }
+    .t-new { fill: #2563eb; } .t-dom { fill: #15803d; } .t-del { fill: #dc2626; }
+    .lane{fill:#f6f8fa;stroke:#c3c8d0} .w{fill:#fff}
+    .arrow { marker-end: url(#a); }
+    .dash { stroke-dasharray: 5 4; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#6b7280;stroke:none"/></marker></defs>
+  <rect class="bg" width="480" height="256" rx="8"/>
+  <rect class="lane" x="16" y="16" width="448" height="224" rx="8"/><text class="code bold" x="30" y="40">/debug/list</text>
+  <rect class="lane w" x="250" y="56" width="198" height="168" rx="6"/><text class="code bold" x="264" y="80">/target/list</text><text class="sub" x="392" y="80">iframe</text>
+  <rect class="w " x="30" y="94" width="150" height="56" rx="5"/><text class="mid code" x="105" y="117">render.ts</text><text class="mid code sub" x="105" y="138">wipRoot</text>
+  <rect class="w new" x="264" y="94" width="150" height="56" rx="5"/><text class="mid code" x="339" y="117">render.ts</text><text class="mid code sub" x="339" y="138">wipRoot</text>
+  <rect class="w" x="264" y="178" width="150" height="34" rx="5"/><text class="mid code" x="339" y="200">record.ts</text><path class="arrow new" d="M339 150 V175"/>
+  <rect class="w" x="30" y="178" width="150" height="34" rx="5"/><text class="mid code" x="105" y="200">Debugger.mx</text><path class="arrow new" d="M264 195 H184"/><text class="mid code t-new" x="222" y="186">steps</text>
+  <path class="arrow" d="M105 178 V153"/>
+</svg>

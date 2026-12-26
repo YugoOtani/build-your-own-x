@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 580" width="480" height="580">
+  <title>本物のReactのライブラリと、mini-reactで作ったファイルの対応</title>
+  <style>
+    text { font: 15px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; fill: #1f2328; }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 14px; }
+    .mid { text-anchor: middle; }
+    .sub { fill: #57606a; font-size: 13px; }
+    .bold { font-weight: 700; }
+    rect, path { fill: none; stroke: #6b7280; stroke-width: 1.5; }
+    .bg { fill: #fff; stroke: none; }
+    .new { stroke: #2563eb; } .dom { stroke: #15803d; } .del { stroke: #dc2626; }
+    .t-new { fill: #2563eb; } .t-dom { fill: #15803d; } .t-del { fill: #dc2626; }
+    .arrow { marker-end: url(#a); }
+    .dash { stroke-dasharray: 5 4; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#6b7280;stroke:none"/></marker></defs>
+  <rect class="bg" width="480" height="580" rx="8"/>
+  <rect class="" x="150" y="14" width="180" height="38" rx="6"/>
+  <text class="mid code" x="240" y="38">App.mx</text>
+  <path class="arrow " d="M240 52 V76"/>
+  <rect class="" x="120" y="80" width="240" height="52" rx="6"/>
+  <text class="mid bold" x="240" y="101">Babel・TypeScriptなど</text>
+  <text class="mid code sub" x="240" y="121">minix/</text>
+  <text class="sub" x="372" y="111">ビルド時</text>
+  <path class="arrow " d="M240 132 V156"/>
+  <rect class="new" x="120" y="160" width="240" height="52" rx="6"/>
+  <text class="mid bold" x="240" y="181">react</text>
+  <text class="mid code sub" x="240" y="201">mini-react.ts</text>
+  <text class="sub" x="372" y="191">オブジェクト</text>
+  <path d="M240 212 V236"/>
+  <path class="arrow " d="M240 236 H112 V276"/>
+  <path class="arrow " d="M240 236 H420 V304"/>
+  <rect class="new" x="16" y="280" width="192" height="52" rx="6"/>
+  <text class="mid bold" x="112" y="301">react-dom/server</text>
+  <text class="mid code sub" x="112" y="321">render-to-string.ts</text>
+  <path class="arrow " d="M112 332 V368"/>
+  <text class="mid" x="112" y="388">HTMLの文字列</text>
+  <rect class="dash" x="232" y="262" width="234" height="222" rx="8"/>
+  <text class="bold" x="244" y="284">react-dom/client</text>
+  <rect class="new" x="248" y="308" width="202" height="52" rx="6"/>
+  <text class="mid bold" x="349" y="329">react-reconciler</text>
+  <text class="mid code sub" x="349" y="349">render.ts</text>
+  <path class="arrow " d="M349 360 V408"/>
+  <text class="code sub" x="359" y="389">commit</text>
+  <rect class="new" x="248" y="412" width="202" height="52" rx="6"/>
+  <text class="mid bold" x="349" y="433">DOMの操作</text>
+  <text class="mid code sub" x="349" y="453">dom.ts</text>
+  <path class="arrow " d="M349 484 V516"/>
+  <rect class="dom" x="262" y="520" width="174" height="40" rx="6"/>
+  <text class="mid " x="349" y="545">画面のDOM</text>
+  <rect class="new" x="16" y="424" width="192" height="52" rx="6"/>
+  <text class="mid bold" x="112" y="445">scheduler</text>
+  <text class="mid code sub" x="112" y="465">render.ts</text>
+  <path class="arrow " d="M160 424 V404 H222 V334 H244"/>
+  <text class="sub" x="16" y="498">続きを予約して、また呼ぶ</text>
+  <text class="sub" x="16" y="546">太字：本物の名前</text>
+  <text class="sub" x="16" y="566">その下：作ったもの</text>
+</svg>

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 418" width="480" height="418">
+  <title>render と commit</title>
+  <style>
+    text { font: 15px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; fill: #1f2328; }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 14px; }
+    .mid { text-anchor: middle; }
+    .sub { fill: #57606a; font-size: 13px; }
+    .bold { font-weight: 700; }
+    rect, path { fill: none; stroke: #6b7280; stroke-width: 1.5; }
+    .bg { fill: #fff; stroke: none; }
+    .new { stroke: #2563eb; } .dom { stroke: #15803d; } .del { stroke: #dc2626; }
+    .t-new { fill: #2563eb; } .t-dom { fill: #15803d; } .t-del { fill: #dc2626; }
+    .lane{fill:#f6f8fa;stroke:none} .w{fill:#fff}
+    .arrow { marker-end: url(#a); }
+    .dash { stroke-dasharray: 5 4; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#6b7280;stroke:none"/></marker></defs>
+  <rect class="bg" width="480" height="418" rx="8"/>
+  <text class="bold" x="16" y="30">render（計算中）</text><rect class="lane" x="16" y="42" width="212" height="150" rx="6"/><rect class="lane" x="252" y="42" width="212" height="150" rx="6"/><text class="t-dom bold" x="28" y="64">画面</text><text class="sub bold" x="264" y="64">画面の外</text>
+  <text class="bold" x="16" y="240">commit</text><rect class="lane" x="16" y="252" width="212" height="150" rx="6"/><rect class="lane" x="252" y="252" width="212" height="150" rx="6"/><text class="t-dom bold" x="28" y="274">画面</text><text class="sub bold" x="264" y="274">画面の外</text>
+  <path class="dom" d="M86 104 V132 M86 118 H146 V132"/>
+  <rect class="w dom" x="58" y="76" width="50" height="28" rx="5"/><text class="mid code" x="83" y="95">div</text>
+  <rect class="w dom" x="58" y="132" width="50" height="28" rx="5"/><text class="mid code" x="83" y="151">p</text>
+  <rect class="w dom" x="118" y="132" width="50" height="28" rx="5"/><text class="mid code" x="143" y="151">ul</text>
+  <path class="new" d="M326 104 V132 M326 118 H386 V132"/>
+  <rect class="w new" x="298" y="76" width="50" height="28" rx="5"/><text class="mid code" x="323" y="95">div</text>
+  <rect class="w new" x="298" y="132" width="50" height="28" rx="5"/><text class="mid code" x="323" y="151">p</text>
+  <rect class="w new dash" x="358" y="132" width="50" height="28" rx="5"/><text class="mid code" x="383" y="151">ul</text>
+  <path class="new" d="M86 314 V342 M86 328 H146 V342"/>
+  <rect class="w new" x="58" y="286" width="50" height="28" rx="5"/><text class="mid code" x="83" y="305">div</text>
+  <rect class="w new" x="58" y="342" width="50" height="28" rx="5"/><text class="mid code" x="83" y="361">p</text>
+  <rect class="w new" x="118" y="342" width="50" height="28" rx="5"/><text class="mid code" x="143" y="361">ul</text>
+  <path class="arrow new" d="M304 320 H176"/>
+  <text class="sub mid" x="358" y="325">（空になる）</text>
+</svg>

@@ -1,0 +1,9 @@
+import * as MiniReact from "../src/mini-react";
+
+export const form = jsx{
+  <p data-id="form">
+    <label htmlFor="agree">同意する</label>
+    <input id="agree" type="checkbox" checked disabled={false} onClick={() => alert("hi")} />
+    <br />
+  </p>
+};
