@@ -1,10 +1,12 @@
 mod asm;
 pub mod memory;
+mod x64;
 
 use crate::bytecode::{Function, Instr};
 use crate::value::Value;
 use asm::Assembler;
 use memory::ExecutableMemory;
+use x64::{Reg::Rax, *};
 
 // VM のレジスタの先頭を受け取り、次に VM が実行する命令の番号を返す
 type EntryPoint = extern "C" fn(*mut Value) -> usize;
@@ -41,16 +43,20 @@ fn translate_instr(asm: &mut Assembler, pc: usize, instr: Instr) {
     match instr {
         Instr::LoadInt { dst, value } => {
             let value = Value::from_int(value as i64).unwrap();
-            asm.emit_set_rax(value.bits());   // rax = value
-            asm.emit_store_rax(dst); // dst = rax
+            asm.emit(&[
+                mov_u64(Rax, value.bits()), // rax = value
+                store(dst, Rax),            // dst = rax
+            ]);
         }
         Instr::Add { dst, a, b } => {
-            asm.emit_load_rax(a);    // rax = a
-            asm.emit_add_rax(b);     // rax += b
-            asm.emit_store_rax(dst); // dst = rax
+            asm.emit(&[
+                load(Rax, a),    // rax = a
+                add(Rax, b),     // rax += b
+                store(dst, Rax), // dst = rax
+            ]);
         }
         // ここから先は VM に任せる
-        Instr::Call { .. } | Instr::Return { .. } => asm.emit_exit(pc),
+        Instr::Call { .. } | Instr::Return { .. } => asm.emit(&[exit(pc)]),
         other => todo!("{other:?}"),
     }
 }
