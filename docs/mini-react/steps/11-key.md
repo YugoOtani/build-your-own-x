@@ -72,7 +72,7 @@ function ItemList({ length }: { length: number }) {
 
 まず、JSXに書いた `key` を、`createElement` で受け取れるようにします。
 
-`key` は、画面に出すものでも、コンポーネントが受け取るものでもありません。`render` が、前回の相手を探すときに読む目印です。だから `props` の外に出します。
+`key` は、画面に出すものでも、コンポーネントが受け取るものでもありません。`render` が、前回の相手を探すときに読む目印です。だから `props` の外に出します。文字の要素には `key` を書く場所がないので、いつも `null` です。
 
 ```ts
 // src/mini-react.ts
@@ -83,6 +83,16 @@ export type MiniElement = { // [!code ++]
   props: Props; // [!code ++]
 }; // [!code ++]
 // ……
+function createTextElement(text: string | number): MiniElement {
+  return {
+    type: "TEXT_ELEMENT",
+    key: null, // [!code ++]
+```
+
+`createElement` には、JSXに書いた属性が、`key` も含めて `props` にまとめて届きます。そこから `key` だけを抜き取り、残りの `rest` を、今までの `props` の代わりに並べます。
+
+```ts
+// src/mini-react.ts
 export function createElement(
   // ……
 ): MiniElement {
@@ -93,11 +103,6 @@ export function createElement(
     props: {
       ...props, // 属性を、そのまま並べる // [!code --]
       ...rest, // [!code ++]
-// ……
-function createTextElement(text: string | number): MiniElement {
-  return {
-    type: "TEXT_ELEMENT",
-    key: null, // [!code ++]
 ```
 
 `key` を `String` で文字列にそろえているのは、`key={1}` と `key="1"` を同じ目印にするためです。
@@ -444,7 +449,7 @@ function markMoved(parent: Fiber, news: NewChild[]): void {
   let maxIndex = -1; // ここまでに見た子の、前回の番号の最大
 ```
 
-できた `markMoved` を、`reconcileChildren` から呼びます。相手が決まってからでないと番号を比べられないので、`matchChildren` のあとです。決まった `moved` と、何番目かの `index` は、`createFiber` でFiberに書き込みます。
+できた `markMoved` を、`reconcileChildren` から呼びます。相手が決まってからでないと番号を比べられないので、`matchChildren` のあとです。
 
 ```ts
 // src/render.ts
@@ -454,7 +459,12 @@ function reconcileChildren(parent: Fiber): void {
   markMoved(parent, news); // [!code ++]
   linkChildren(parent, news.map((n) => createFiber(n, parent))); // [!code --]
   linkChildren(parent, news.map((n, i) => createFiber(n, i, parent))); // [!code ++]
-// ……
+```
+
+`createFiber` には、何番目かの `i` も渡すようにしました。受け取った `index` と、決まった `moved` を、Fiberに書き込みます。この `index` が、次に描画するときの「前回の番号」になります。
+
+```ts
+// src/render.ts
 function createFiber({ el, old }: NewChild, parent: Fiber): Fiber { // [!code --]
 function createFiber({ el, old, moved }: NewChild, index: number, parent: Fiber): Fiber { // [!code ++]
   // ……
@@ -500,7 +510,31 @@ function commitRoot(root: Fiber): void {
 
 項目1を入れるとき、後ろの項目0を目印にしました。ところが項目0も、**このあと動く予定**です。動く前の、古い場所を目印にしていたわけです。
 
-目印にしてよいのは、「画面にあって、しかも動かない」DOMだけです。
+目印にしてよいのは、「画面にあって、しかも動かない」DOMだけです。それを調べる関数 `isPlaced` を作ります。
+
+```ts
+// src/render.ts
+
+// もう画面にあって、場所も変わらないか（DOM を持つ Fiber にだけ聞く） // [!code ++]
+function isPlaced(fiber: Fiber): boolean { // [!code ++]
+  return !isNew(fiber) && !fiber.moved; // [!code ++]
+} // [!code ++]
+```
+
+目印を探す `nextDomOnPage` では、`isNew` の代わりに `isPlaced` で選びます。画面にあるだけでは足りなくなったので、名前も `nextPlacedDomOnPage` に変えます。
+
+```ts
+// src/render.ts
+// 同じDOMの中で後ろに並ぶもののうち、もう画面にある最初のDOM（なければ null） // [!code --]
+function nextDomOnPage(fiber: Fiber): Node | null { // [!code --]
+// 同じDOMの中で後ろに並ぶもののうち、場所が決まっている最初のDOM（なければ null） // [!code ++]
+function nextPlacedDomOnPage(fiber: Fiber): Node | null { // [!code ++]
+  // ……
+      if (!isNew(d)) return d.dom; // [!code --]
+      if (isPlaced(d)) return d.dom; // [!code ++]
+```
+
+`commitRoot` では、新しい名前で呼びます。「追加か移動が要る」という条件は、ちょうど `isPlaced` の逆なので、こちらも書き換えておきます。
 
 ```ts
 // src/render.ts
@@ -511,25 +545,6 @@ function commitRoot(root: Fiber): void {
     if (!isPlaced(fiber)) { // [!code ++]
       insertBefore(domParent(fiber).dom!, fiber.dom!, nextPlacedDomOnPage(fiber)); // 追加か移動 // [!code ++]
     }
-// ……
-// 同じDOMの中で後ろに並ぶもののうち、もう画面にある最初のDOM（なければ null） // [!code --]
-function nextDomOnPage(fiber: Fiber): Node | null { // [!code --]
-// 同じDOMの中で後ろに並ぶもののうち、場所が決まっている最初のDOM（なければ null） // [!code ++]
-function nextPlacedDomOnPage(fiber: Fiber): Node | null { // [!code ++]
-  // ……
-      if (!isNew(d)) return d.dom; // [!code --]
-      if (isPlaced(d)) return d.dom; // [!code ++]
-```
-
-`isPlaced` は、それを調べる関数です。
-
-```ts
-// src/render.ts
-
-// もう画面にあって、場所も変わらないか（DOM を持つ Fiber にだけ聞く） // [!code ++]
-function isPlaced(fiber: Fiber): boolean { // [!code ++]
-  return !isNew(fiber) && !fiber.moved; // [!code ++]
-} // [!code ++]
 ```
 
 もう一度、「逆順」を押してみます。続けて、「末尾を先頭へ」も押します。

@@ -203,6 +203,8 @@ function Counter() {
 
 箱を配列に並べて、**何番目に呼ばれた `useState` か**で見分けましょう。
 
+まず、Fiberが持つ箱を、1つの `hook` から配列の `hooks` に変えます。
+
 ```ts
 // src/render.ts
 export type Fiber = {
@@ -216,7 +218,23 @@ function startRender(el: MiniElement, container: Element): void {
     hook: null, // [!code --]
     hooks: [], // [!code ++]
   };
-// ……
+```
+
+子のFiberを作る `reconcileChildren` では、前回と同じコンポーネントなら、配列ごと引き継ぎます。`dom` とそっくりの1行です。
+
+```ts
+// src/render.ts
+function reconcileChildren(fiber: Fiber): void {
+  // ……
+      hook: null, // [!code --]
+      hooks: same ? old!.hooks : [], // [!code ++]
+    };
+```
+
+次に、何番目の `useState` かを数える `hookIndex` を用意します。
+
+```ts
+// src/render.ts
 let currentFiber: Fiber | null = null; // 今、関数を呼んでいるFiber
 let hookIndex = 0; // その中で、次の useState が何番目か // [!code ++]
 // ……
@@ -224,7 +242,14 @@ function childElements(fiber: Fiber): MiniElement[] {
   if (typeof fiber.type === "function") {
     currentFiber = fiber;
     hookIndex = 0; // [!code ++]
-// ……
+```
+
+コンポーネントを呼ぶ直前に `0` に戻しているのは、番号をコンポーネントごとに数えるためです。戻さないと、2つ目のコンポーネントが、前のコンポーネントの続きの番号から始まってしまいます。
+
+最後に、`useState` で、自分の番号の箱を使うようにします。
+
+```ts
+// src/render.ts
 export function useState<T>(initial: T): [T, (next: T) => void] {
   const fiber = currentFiber!; // [!code --]
   const hook: Hook = fiber.alternate?.hook ?? { state: initial }; // 前回の箱。なければ作る // [!code --]
@@ -233,17 +258,9 @@ export function useState<T>(initial: T): [T, (next: T) => void] {
   const i = hookIndex++; // [!code ++]
   if (i === hooks.length) hooks.push({ state: initial }); // 初めて呼ばれたときだけ作る // [!code ++]
   const hook = hooks[i]; // [!code ++]
-// ……
-function reconcileChildren(fiber: Fiber): void {
-  // ……
-      hook: null, // [!code --]
-      hooks: same ? old!.hooks : [], // [!code ++]
-    };
 ```
 
-`hookIndex` を、コンポーネントを呼ぶ直前に `0` に戻しているのは、番号をコンポーネントごとに数えるためです。戻さないと、2つ目のコンポーネントが、前のコンポーネントの続きの番号から始まってしまいます。
-
-前回と同じコンポーネントなら、配列ごと引き継ぎます。`dom` とそっくりの1行になりました。
+前回の箱は、Fiberを作ったときにもう引き継いでいます。だから、`alternate` を見に行く必要はなくなりました。`i` が `hooks.length` と同じなら、その番号の箱はまだないので、最初の値で作ります。
 
 ### 動かしてみる
 
@@ -438,7 +455,20 @@ hook.state = count + 1;      // また 0 + 1
 setCount((c) => c + 1); // c には、箱の今の値が入る
 ```
 
-箱を持っているのは `setState` なので、渡された関数を、箱の今の値で呼びます。
+まず、値と関数のどちらも受け取れることを、型で表します。名前は `SetState` です。
+
+```ts
+// src/render.ts
+export function useState<T>(initial: T): [T, (next: T) => void] {
+  // ……
+  return [hook.state, setState];
+}
+
+// 次の値か、「今の値を受け取って次の値を返す関数」を渡す // [!code ++]
+export type SetState<T> = (next: T | ((prev: T) => T)) => void; // [!code ++]
+```
+
+次に、`setState` の中身です。箱を持っているのは `setState` なので、関数が渡されたら、箱の今の値で呼びます。返ってきたものが、次の値です。関数でなければ、これまでどおり、そのまま箱に入れます。
 
 ```ts
 // src/render.ts
@@ -454,11 +484,6 @@ export function useState<T>(initial: T): [T, SetState<T>] { // [!code ++]
       : next; // [!code ++]
     rerender();
   };
-  return [hook.state, setState];
-}
-
-// 次の値か、「今の値を受け取って次の値を返す関数」を渡す // [!code ++]
-export type SetState<T> = (next: T | ((prev: T) => T)) => void; // [!code ++]
 ```
 
 画面のほうも、前の値から次の値を作るところを、関数に変えます。
@@ -619,17 +644,12 @@ export function callComponent(component: Component, props: Props, impl: UseState
 } // [!code ++]
 ```
 
-`render.ts` の `useState` は、名前を `useFiberState` に変えて、差し込む側に回ります。
+`render.ts` の `useState` は、名前を `useFiberState` に変えて、差し込む側に回ります。中の処理は変わりません。`SetState` は引っ越したので、ここからは消して、`import` します。
 
 ```ts
 // src/render.ts
 import type { Component, MiniElement, Props } from "./mini-react"; // [!code --]
 import { callComponent, type Component, type MiniElement, type Props, type SetState } from "./mini-react"; // [!code ++]
-// ……
-function childElements(fiber: Fiber): MiniElement[] {
-  // ……
-    return [fiber.type(fiber.props)]; // [!code --]
-    return [callComponent(fiber.type, fiber.props, useFiberState)]; // [!code ++]
 // ……
 // 今の値と、値を変えて描画し直す関数を返す // [!code --]
 export function useState<T>(initial: T): [T, SetState<T>] { // [!code --]
@@ -638,6 +658,16 @@ function useFiberState<T>(initial: T): [T, SetState<T>] { // [!code ++]
 // ……
 // 次の値か、「今の値を受け取って次の値を返す関数」を渡す // [!code --]
 export type SetState<T> = (next: T | ((prev: T) => T)) => void; // [!code --]
+```
+
+コンポーネントを直接呼んでいたところは、`callComponent` に任せて、`useFiberState` を差し込みます。
+
+```ts
+// src/render.ts
+function childElements(fiber: Fiber): MiniElement[] {
+  // ……
+    return [fiber.type(fiber.props)]; // [!code --]
+    return [callComponent(fiber.type, fiber.props, useFiberState)]; // [!code ++]
 ```
 
 `renderToString` には、最初の値を返すだけのものを用意します。

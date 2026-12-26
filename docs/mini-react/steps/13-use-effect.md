@@ -94,7 +94,12 @@ function currentImpl(): HookImpl { // [!code ++]
   if (!hookImpl) throw new Error("hooks は、関数コンポーネントの中でだけ呼べます"); // [!code ++]
   return hookImpl; // [!code ++]
 } // [!code ++]
+```
 
+入口の `useState` は、`currentImpl` を通して中身を呼ぶ形に変えます。`useEffect` の入口も、同じ形で足します。
+
+```ts
+// src/mini-react.ts
 export function useState<T>(initial: T): [T, SetState<T>] {
   if (!useStateImpl) throw new Error("useState は、関数コンポーネントの中でだけ呼べます"); // [!code --]
   return useStateImpl(initial); // [!code --]
@@ -386,16 +391,11 @@ type EffectHook = { deps: Deps };  // useEffect 用。最後に動かしたと�
 export type Hook = StateHook | EffectHook; // [!code ++]
 ```
 
-箱を取り出すところは `useState` と同じなので、`nextHook` に切り出して、両方で使えるようにします。初めて呼ばれたときは、渡された `initial` を新しい箱として並べます。
+箱を取り出すところは `useState` と同じなので、`nextHook` に切り出して、両方で使えるようにします。初めて呼ばれたときは、渡された `initial` を新しい箱として並べます。置く場所は、`useFiberState` のすぐ上です。
 
 ```ts
 // src/render.ts
-// useState の中身（ブラウザ用）。値を Fiber に置き、変えたら描画し直す // [!code --]
-function useFiberState<T>(initial: T): [T, SetState<T>] { // [!code --]
-  const hooks = currentFiber!.hooks; // [!code --]
-  const i = hookIndex++; // [!code --]
-  if (i === hooks.length) hooks.push({ state: initial }); // 初めて呼ばれたときだけ作る // [!code --]
-  const hook = hooks[i]; // [!code --]
+
 // 今回の呼び出しの箱を返す。初めて呼ばれたときだけ、initial で作る // [!code ++]
 function nextHook<H extends Hook>(initial: H): H { // [!code ++]
   const hooks = currentFiber!.hooks; // [!code ++]
@@ -403,9 +403,17 @@ function nextHook<H extends Hook>(initial: H): H { // [!code ++]
   if (i === hooks.length) hooks.push(initial); // [!code ++]
   return hooks[i] as H; // [!code ++]
 } // [!code ++]
+```
 
-// useState の中身（ブラウザ用）。値を Fiber に置き、変えたら描画し直す // [!code ++]
-function useFiberState<T>(initial: T): [T, SetState<T>] { // [!code ++]
+`useFiberState` は、箱を取り出していた4行が、`nextHook` を呼ぶ1行になります。
+
+```ts
+// src/render.ts
+function useFiberState<T>(initial: T): [T, SetState<T>] {
+  const hooks = currentFiber!.hooks; // [!code --]
+  const i = hookIndex++; // [!code --]
+  if (i === hooks.length) hooks.push({ state: initial }); // 初めて呼ばれたときだけ作る // [!code --]
+  const hook = hooks[i]; // [!code --]
   const hook = nextHook<StateHook>({ state: initial }); // [!code ++]
 ```
 
@@ -438,7 +446,12 @@ let effects: Effect[] = []; // 画面に出したあとに動かす処理 // [!c
 let pendingEffects: Effect[] = []; // 画面に出し終わって、次の回で動かす処理 // [!code --]
 let effects: EffectCall[] = []; // 画面に出したあとに動かす処理 // [!code ++]
 let pendingEffects: EffectCall[] = []; // 画面に出し終わって、次の回で動かす処理 // [!code ++]
-// ……
+```
+
+`useFiberEffect` では、`nextHook` で自分の箱を取り出し、前回の配列と比べます。変わっていたときだけ、3つをまとめてメモします。
+
+```ts
+// src/render.ts
 function useFiberEffect(run: Effect): void { // [!code --]
   effects.push(run); // [!code --]
 } // [!code --]

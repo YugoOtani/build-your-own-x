@@ -342,27 +342,13 @@ function isPlainClick(e: MouseEvent): boolean { // [!code ++]
 /items/3     →  ""  "items"  "3"     → { id: "3" }
 ```
 
-この比べ方を、`matchPath` という関数にします。`findRoute` は、当てはまった行のページと、取り出した値を返すように変えます。
+この比べ方を、`matchPath` という関数にして、`findRoute` の下に足します。当てはまれば、取り出した値を `{ id: "3" }` の形で返します。この形の型が `Params` です。
 
 ```ts
 // src/router.ts
 export type Route = { pattern: string; page: Component };
 export type Params = { [name: string]: string }; // [!code ++]
-export type Match = { page: Component; params: Params }; // [!code ++]
-
-// path に当てはまる行を返す（なければ undefined） // [!code --]
-export function findRoute(routes: Route[], path: string): Route | undefined { // [!code --]
-  return routes.find((route) => route.pattern === path); // [!code --]
-} // [!code --]
-// path に当てはまる最初の行を探し、そのページと、取り出した値を返す（なければ null） // [!code ++]
-export function findRoute(routes: Route[], path: string): Match | null { // [!code ++]
-  for (const { pattern, page } of routes) { // [!code ++]
-    const params = matchPath(pattern, path); // [!code ++]
-    if (params) return { page, params }; // [!code ++]
-  } // [!code ++]
-  return null; // [!code ++]
-} // [!code ++]
-
+// ……
 // "/items/:id" と "/items/3" → { id: "3" }。当てはまらなければ null // [!code ++]
 function matchPath(pattern: string, path: string): Params | null { // [!code ++]
   const names = pattern.split("/"); // [!code ++]
@@ -380,16 +366,39 @@ function isParam(name: string): boolean { // [!code ++]
 } // [!code ++]
 ```
 
-`matchPath` は、型とURLを `/` で区切り、数が同じで、全部の位置が合うかを調べます。合えば、`:` で始まる位置の値だけを `{ id: "3" }` の形で返します。`decodeURIComponent` を通すのは、URLの中の日本語が `%E3%81%82` のような形になっているので、元の文字に戻すためです。
+1. **前半**：当てはまるかを調べます。型とURLを `/` で区切り、数が同じで、全部の位置が合えば当てはまります。`:` で始まる位置は、空でなければ何でも構いません。
+2. **後半**：`:` で始まる位置の値だけを取り出します。`name.slice(1)` は、`":id"` から `:` を外して `"id"` にするためです。
 
-項目のページを作って、表に足します。
+`decodeURIComponent` を通すのは、URLの中の日本語が `%E3%81%82` のような形になっているので、元の文字に戻すためです。
+
+`findRoute` は、対応表を上から順に `matchPath` で調べるように変えます。取り出した値も画面で使うので、ページと一緒に返します。
+
+```ts
+// src/router.ts
+export type Params = { [name: string]: string };
+export type Match = { page: Component; params: Params }; // [!code ++]
+
+// path に当てはまる行を返す（なければ undefined） // [!code --]
+export function findRoute(routes: Route[], path: string): Route | undefined { // [!code --]
+  return routes.find((route) => route.pattern === path); // [!code --]
+} // [!code --]
+// path に当てはまる最初の行を探し、そのページと、取り出した値を返す（なければ null） // [!code ++]
+export function findRoute(routes: Route[], path: string): Match | null { // [!code ++]
+  for (const { pattern, page } of routes) { // [!code ++]
+    const params = matchPath(pattern, path); // [!code ++]
+    if (params) return { page, params }; // [!code ++]
+  } // [!code ++]
+  return null; // [!code ++]
+} // [!code ++]
+```
+
+次は画面です。項目1つのページ `ItemPage` を、対応表の `routes` の上に作ります。取り出した値は、`params` として受け取ります。
 
 ```tsx
 // ui/Page.mx
 import { findRoute, Link, usePath, type Route } from "../src/router"; // [!code --]
 import { findRoute, Link, usePath, type Params, type Route } from "../src/router"; // [!code ++]
 // ……
-// URL とページの対応表 // [!code --]
 // 項目1つのページ // [!code ++]
 function ItemPage({ params }: { params: Params }) { // [!code ++]
   const [likes, setLikes] = useState(0); // [!code ++]
@@ -403,18 +412,19 @@ function ItemPage({ params }: { params: Params }) { // [!code ++]
     </section> // [!code ++]
   }; // [!code ++]
 } // [!code ++]
+```
 
-// URL とページの対応表 // [!code ++]
+`params` の値は、URLから切り出した文字です。次の番号を計算するところでは、`Number` で数に直しています。
+
+作ったページを、対応表に足します。
+
+```ts
+// ui/Page.mx
 export const routes: Route[] = [
   { pattern: "/", page: Home },
   { pattern: "/about", page: About },
   { pattern: "/items/:id", page: ItemPage }, // [!code ++]
 ];
-// ……
-export function Page({ path, renderedAt }: { path: string; renderedAt: string }) {
-  // ……
-  const Current = findRoute(routes, current)?.page ?? NotFound; // [!code --]
-  const { page: Current, params } = findRoute(routes, current) ?? { page: NotFound, params: {} }; // [!code ++]
 ```
 
 `Header` には、項目1へのリンクを足します。
@@ -425,7 +435,19 @@ export function Page({ path, renderedAt }: { path: string; renderedAt: string })
       <Link to="/">トップ</Link> <Link to="/about">このサイトについて</Link> <Link to="/items/1">項目 1</Link> <!-- [!code ++] -->
 ```
 
-取り出した値は、`params` として、ページに渡します。
+最後に `Page` です。`findRoute` の結果から、ページと一緒に `params` も取り出します。
+
+```ts
+// ui/Page.mx
+export function Page({ path, renderedAt }: { path: string; renderedAt: string }) {
+  // ……
+  const Current = findRoute(routes, current)?.page ?? NotFound; // [!code --]
+  const { page: Current, params } = findRoute(routes, current) ?? { page: NotFound, params: {} }; // [!code ++]
+```
+
+`page: Current` は、`page` を `Current` という名前の変数で受け取る書き方です。当てはまる行がなければ、`NotFound` と空の `params` を使います。
+
+取り出した `params` を、ページに渡します。
 
 ```html
 <!-- ui/Page.mx の Page の中 -->

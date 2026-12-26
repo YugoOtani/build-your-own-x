@@ -297,16 +297,21 @@ DOMを読んでいるだけで、書き換えてはいません。「計算中�
 
 ```ts
 // src/render.ts
-function prepareDom(fiber: Fiber): void {
-  // ……
-  if (isNew(parent)) { // [!code --]
-  if (isOffscreen(parent)) { // [!code ++]
-// ……
 // DOMがまだ画面の外にあるか
 function isNew(fiber: Fiber): boolean { // [!code --]
   return fiber.type !== "ROOT" && fiber.alternate === null; // [!code --]
 function isOffscreen(fiber: Fiber): boolean { // [!code ++]
   return fiber.type !== "ROOT" && fiber.alternate === null && !fiber.adopted; // [!code ++]
+```
+
+`isNew` を呼んでいた2か所も、新しい名前に変えます。
+
+```ts
+// src/render.ts
+function prepareDom(fiber: Fiber): void {
+  // ……
+  if (isNew(parent)) { // [!code --]
+  if (isOffscreen(parent)) { // [!code ++]
 // ……
 function isPlaced(fiber: Fiber): boolean {
   return !isNew(fiber) && !fiber.moved; // [!code --]
@@ -321,14 +326,19 @@ function commitRoot(root: Fiber): void {
   // ……
   if (!currentRoot) clearContent(root.dom!); // 最初の描画。もとの中身を捨てる // [!code --]
   if (!currentRoot && !hydrating) clearContent(root.dom!); // 最初の描画。もとの中身を捨てる // [!code ++]
+```
+
+反映が終わったら、`adopted` を空にして、`hydrating` を `false` に戻します。拾うのは最初の1回だけで、2回目からは普通の差分更新です。
+
+```ts
+// src/render.ts
+function commitRoot(root: Fiber): void {
   // ……
   deleted = [];
   adopted = []; // [!code ++]
   hydrating = false; // 次からは、普通の描画 // [!code ++]
   currentRoot = root; // 今回の木が、次の比較相手になる
 ```
-
-反映が終わったら `hydrating` を `false` に戻します。拾うのは最初の1回だけで、2回目からは普通の差分更新です。
 
 `main.ts` では、`render` の代わりに `hydrate` を呼びます。
 
@@ -365,16 +375,10 @@ HTML             <p>count: 0</p>
 
 1つ目のFiberが `"count: 0"` を丸ごと拾い、2つ目は残っていないので、新しく `"0"` を作って足していました。
 
-HTMLには、画面に出ないものがあります。コメントです。間に挟めば、DOMでも2つに分かれます。子をつなぐときに、このコメントを挟む関数 `renderChildren` を作ります。
+HTMLには、画面に出ないものがあります。コメントです。間に挟めば、DOMでも2つに分かれます。子をつなぐときに、このコメントを挟む関数 `renderChildren` を、`renderToString` の下に作ります。
 
 ```ts
 // src/render-to-string.ts
-export function renderToString(el: MiniElement): string {
-  // ……
-  const children = el.props.children.map(renderToString).join(""); // [!code --]
-  const children = renderChildren(el.props.children); // [!code ++]
-  return `<${el.type}${renderAttrs(el.props)}>${children}</${el.type}>`;
-}
 
 // 子をつなぐ。文字が隣り合うところには、1つに混ざらないように区切りを入れる // [!code ++]
 function renderChildren(children: MiniElement[]): string { // [!code ++]
@@ -386,6 +390,20 @@ function renderChildren(children: MiniElement[]): string { // [!code ++]
   } // [!code ++]
   return out; // [!code ++]
 } // [!code ++]
+```
+
+区切りを入れるのは、1つ前の子も今の子も文字のときだけです。間にタグがあれば、もともと混ざりません。
+
+`renderToString` では、子を `join` でつなぐ代わりに、これを呼びます。
+
+```ts
+// src/render-to-string.ts
+export function renderToString(el: MiniElement): string {
+  // ……
+  const children = el.props.children.map(renderToString).join(""); // [!code --]
+  const children = renderChildren(el.props.children); // [!code ++]
+  return `<${el.type}${renderAttrs(el.props)}>${children}</${el.type}>`;
+}
 ```
 
 拾う側では、コメントを飛ばします。
@@ -514,7 +532,7 @@ export function matchesDom(dom: Node, type: string, props: Props): boolean { // 
 
 食い違いを見つけたら、引き継ぐのをあきらめて、全部を作り直します。1つずれると、後ろも次々にずれるので、どこまでが正しいかを見分けにくいからです。
 
-作り直すのは、計算が最後まで終わってからにします。それまでの間、食い違った最初のFiberを `hydrationMismatch` に覚えておきます。
+作り直すのは、計算が最後まで終わってからにします。それまでの間、食い違った最初のFiberを `hydrationMismatch` に覚えておきます。計算をやり直すときは、`adopted` と一緒に空へ戻します。
 
 ```ts
 // src/render.ts
@@ -526,7 +544,12 @@ function startRender(el: MiniElement, container: Element): void {
   adopted = [];
   hydrationMismatch = null; // [!code ++]
   nextUnitOfWork = wipRoot;
-// ……
+```
+
+食い違いを見つけるのは、DOMを拾う `adoptDom` です。`matchesDom` に `props` も渡して、合わなければ、そのFiberを記録します。
+
+```ts
+// src/render.ts
 function adoptDom(fiber: Fiber): boolean {
   if (isEmptyText(fiber)) return false; // [!code ++]
   const parent = domParent(fiber);
