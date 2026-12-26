@@ -2,7 +2,7 @@
 
 <Overview :step="7" />
 
-## 書けるようになること
+## このステップでやること
 
 計算を5ミリ秒ごとに区切って、2万件を描画している間も、ブラウザが動けるようになりました。
 
@@ -54,7 +54,7 @@ export function startRender(el: MiniElement, container: Element): void {
 | `ROOT` | `index.html` の `<div id="root">`。いつも画面にある | すぐ画面に出る |
 | それ以外 | `createElement` で作ったもの。まだ画面の外にある | 何も見えない |
 
-だから、`ROOT` 以外の親には、これまでどおり、その場で足して構いません。
+逆に、`ROOT` 以外の親は画面にいないので、これまでどおり、その場で足して構いません。
 
 ```ts
 // src/render.ts
@@ -68,7 +68,7 @@ function attachDom(fiber: Fiber): void {
 
 ### 動かしてみる
 
-それでは、動かしてみましょう。Consoleには「完了」と出るのに、画面は空っぽです。2万件のDOMはできていますが、どこにもつながっていません。残っている1行は、`#root` の外に置いた時計です。
+それでは、動かしてみましょう。Consoleには「完了」と出ますが、作ったDOMを画面につないでいないので、当然何も出ません。残っている1行は、`#root` の外に置いた時計です。
 
 ![時計の行だけの空の画面。Consoleには「完了」と出ている](./img/run-07-empty.png){.run style="width:334px"}
 
@@ -76,9 +76,9 @@ function attachDom(fiber: Fiber): void {
 
 次に、できあがったものを画面に出す関数を作ります。名前は `commitRoot` です。Fiberの木を受け取って、画面の中身を一度に入れ替えます。
 
-作業が終わったところで呼べばよいのですが、1つ困ることがあります。終わったとき、`nextUnitOfWork` は `null` です。`nextUnitOfWork` は「次に処理するFiber」なので、全部終われば、指すものがなくなるからです。できあがったFiberの木がどこにあるのか、分からなくなっています。
+作業が終わったところで呼べばよいのですが、1つ困ることがあります。現状、できあがったFiberの木を誰も持っていないことです。`nextUnitOfWork` は「次に処理するFiber」で、ここでは使えません。
 
-そこで、木の入口を別に覚えておきます。名前は、Reactにならって `wipRoot` です。wipは work in progress（作業中）の略です。
+そこで、木の入口を別に覚えておきます。名前は、Reactにならって `wipRoot` です。
 
 ```ts
 // src/render.ts
@@ -87,7 +87,7 @@ let nextUnitOfWork: Fiber | null = null; // 次に処理するFiber。進み具�
 let wipRoot: Fiber | null = null; // 作業中の木の、いちばん上 // [!code ++]
 ```
 
-`wipRoot` に木を入れるのは、`startRender` です。いちばん上のFiberを `wipRoot` に入れ、`nextUnitOfWork` も同じところから始めます。このあと `nextUnitOfWork` は進んでいきますが、`wipRoot` は動きません。
+`startRender` で、いちばん最初（つまり一番上）のFiberを `wipRoot` に入れ、`nextUnitOfWork` も同じところから始めます。このあと `nextUnitOfWork` は進んでいきますが、`wipRoot` は動きません。
 
 ```ts
 // src/render.ts

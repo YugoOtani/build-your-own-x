@@ -1,6 +1,6 @@
 # ステップ9：関数コンポーネント
 
-## 書けるようになること
+## このステップでやること
 
 第3部では、**関数コンポーネント**を作りましょう。
 
@@ -97,7 +97,7 @@ const state: State = {
 
 `main.ts` は `.mx` ではないので、`<Page … />` の代わりに `createElement` を直接書いています。意味は同じです。
 
-最後に `render.ts` です。普通の要素の子は `props.children` に最初から入っていますが、関数の子は**呼んでみて初めて分かります**。違いは、そこだけです。関数が返す要素は1つなので、`props.children` と同じように `for` で回せるよう、配列に入れて返します。
+最後に `render.ts` です。ひとまず、`Fiber` が `Component` も許容するようにします。
 
 ```ts
 // src/render.ts
@@ -107,28 +107,44 @@ import type { Component, MiniElement, Props } from "./mini-react"; // [!code ++]
 export type Fiber = {
   type: string; // タグの名前 // [!code --]
   type: string | Component; // タグの名前か、関数 // [!code ++]
-// ……
-function prepareDom(fiber: Fiber): void {
-  if (fiber.type === "ROOT") return;
-  if (typeof fiber.type === "function") return; // 関数はDOMを持たない // [!code ++]
-// ……
+```
+
+普通のFiberの子は `props.children` に最初から入っていますが、関数の子は**呼んでみて初めて分かります**。違いは、そこだけです。自分の子を返す `childElements` を以下のように定義します。関数が返す要素は1つですが、`props.children` と同じように扱えるよう、配列に入れて返します。
+
+```ts
+// src/render.ts
 // 子の要素の一覧。関数なら、ここで呼ぶ // [!code ++]
 function childElements(fiber: Fiber): MiniElement[] { // [!code ++]
   if (typeof fiber.type === "function") return [fiber.type(fiber.props)]; // [!code ++]
   return fiber.props.children; // [!code ++]
 } // [!code ++]
+```
 
+`reconcileChildren` を `childElements` 呼び出しに置き換えます。
+
+```ts
+// src/render.ts
 // props.children と前回の子を比べて、子のFiberを作る。いなくなった子は deleted に入れる // [!code --]
 // 今回の子と前回の子を比べて、子のFiberを作る。いなくなった子は deleted に入れる // [!code ++]
 function reconcileChildren(fiber: Fiber): void {
   // ……
   for (const childEl of fiber.props.children) { // [!code --]
   for (const childEl of childElements(fiber)) { // [!code ++]
+    const same = old !== null && old.type === childEl.type;
 ```
 
 `old.type === childEl.type` は、そのままで使えます。関数どうしの `===` は「同じ関数か」を調べるので、前回も同じ場所に `Count` がいれば、同じコンポーネントと分かります。
 
-（`render-to-string.ts` に型のエラーが出ますが、9-5で直します）
+最後に、関数コンポーネントの場合はDOMを作らないよう、`prepareDom` を変更します。DOMを持つのは実行して得られる `children` の方で、関数コンポーネント自身ではないことに注意しましょう。
+
+```ts
+// src/render.ts
+function prepareDom(fiber: Fiber): void {
+  if (fiber.type === "ROOT") return;
+  if (typeof fiber.type === "function") return; // 関数はDOMを持たない // [!code ++]
+```
+
+`render-to-string.ts` に型のエラーが出ますが、9-5で直します。
 
 ### 動かしてみる
 
@@ -214,7 +230,7 @@ function prepareDom(fiber: Fiber): void {
 | すぐ上の `Page` | `null` | `true` | 今すぐ足してよい（**間違い**） |
 | DOMを持つ `ROOT` | `<div id="root">` | `false` | あとで足す（正しい） |
 
-`Page` が新しいのは本当ですが、足す先ではありません。`isNew` は、**DOMを持つFiberにだけ聞く**と覚えておくと安全です。
+`Page` が新しいのは本当ですが、足す先ではありません。`isNew` は、**DOMを持つFiberを入れて呼び出す**必要があります。ここはちょっと変数名と役割が一致してないので、このあとハイドレーションを実装するときに直します。
 :::
 
 ### 動かしてみる
@@ -297,7 +313,11 @@ export function Page({ state, actions }: { state: State; actions: Actions }) {
 
 ![一覧は3件のままで、Consoleに removeChild のエラーが出ている](./img/run-09-remove.png){.run style="width:384px"}
 
-`deleted` に入ったのは `Item` のFiberで、DOMを持っていません。外したいのは、その中の `<li>` です。今度は、下へたどってDOMを持つFiberを探す関数、`domChild` を作ります。
+`deleted` に入ったのは `Item` のFiberで、DOMを持っていません。外したいのは、その中の `<li>` です。
+
+![Fiberの木では ul の下に Item が3つ、その下に li が1つずつある。DOMの木では ul のすぐ下に li が3つある。deleted に入った3つ目の Item には DOM がなく、domChild で下の li に下りると、外したい DOM に届く](./img/dom-child.svg)
+
+今度は、下へたどってDOMを持つFiberを探す関数、`domChild` を作ります。
 
 ```ts
 // src/render.ts

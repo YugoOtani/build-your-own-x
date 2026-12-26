@@ -2,7 +2,7 @@
 
 <Overview :step="1" />
 
-## 書けるようになること
+## このステップでやること
 
 [JSXとminix](./00-jsx)で説明したとおり、JSXから `createElement` 呼び出しへの変換には、用意されたminixを使います。`<h1>Hello</h1>` と書けば、`createElement("h1", null, "Hello")` に書き換わるところまでは、もうできています。
 

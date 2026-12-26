@@ -2,7 +2,7 @@
 
 <Overview :step="8" />
 
-## 書けるようになること
+## このステップでやること
 
 `render` は、ここまでにずいぶん育ちました。オブジェクトを渡せば画面に出て、新しいオブジェクトを渡し直せば画面が変わります（ステップ3、4）。中では、Fiberを1つずつ処理し、5msごとに手を止めるので、計算が長くても画面は固まりません（ステップ5、6）。できあがってから一度に画面へ出すので、作りかけも見えません（ステップ7）。
 
@@ -296,16 +296,10 @@ DOMをもらったFiberは、`props` を比べて、違えばメモします。�
 
 画面の外にあるうちは、足しても書き換えても誰にも見えません。だから、新しい要素の親も画面の外にあるなら、その場で足してしまってかまいません。親が画面にあるときは、足した瞬間に見えてしまうので、メモに回します。
 
-これをそのままコードにします。ステップ7の `attachDom` を、次の `prepareDom` に置き換えます。
-
-途中で呼んでいる `propsChanged` は、前回と今回の `props` に違いがあるかを調べる関数です。`dom.ts` に定義しますが、まだ作っていません。このあとの「反映する」で実装します。
+これをそのままコードにします。まずステップ7の `attachDom` を、次で作成する `prepareDom` に置き換えます。
 
 ```ts
 // src/render.ts
-let currentRoot: Fiber | null = null; // 今の画面の木
-
-let changed: Fiber[] = []; // 追加か書き換えが要るFiber // [!code ++]
-// ……
 function performUnitOfWork(fiber: Fiber): Fiber | null {
   attachDom(fiber); // [!code --]
   prepareDom(fiber); // [!code ++]
@@ -322,6 +316,17 @@ function attachDom(fiber: Fiber): void { // [!code --]
     appendChild(fiber.parent.dom!, fiber.dom); // [!code --]
   } // [!code --]
 } // [!code --]
+```
+
+`prepareDom` は以下のようになります。
+
+```ts
+// src/render.ts
+let currentRoot: Fiber | null = null; // 今の画面の木
+
+let changed: Fiber[] = []; // 追加か書き換えが要るFiber // [!code ++]
+
+// ……
 // 自分のDOMを用意する。画面にあるDOMには触らず、することを changed に書いておく // [!code ++]
 function prepareDom(fiber: Fiber): void { // [!code ++]
   if (fiber.type === "ROOT") return; // [!code ++]
@@ -343,6 +348,8 @@ function isNew(fiber: Fiber): boolean { // [!code ++]
   return fiber.type !== "ROOT" && fiber.alternate === null; // [!code ++]
 } // [!code ++]
 ```
+
+途中で呼んでいる `propsChanged` は、前回と今回の `props` に違いがあるかを調べる関数です。`dom.ts` に定義しますが、まだ作っていません。このあとの「反映する」で実装します。
 
 `prepareDom` は、3つの場合に分かれます。
 
@@ -577,8 +584,6 @@ function makeChildFibers(fiber: Fiber): void { // [!code --]
 function reconcileChildren(fiber: Fiber): void { // [!code ++]
 ```
 
-変えたのは名前とコメントだけで、中身は同じです。
-
 ### 動かしてみる
 
 もう一度、「1件消す」と「大きさ」を順に押してみます。
@@ -593,7 +598,7 @@ function reconcileChildren(fiber: Fiber): void { // [!code ++]
 
 ### 目印にするノードを決める
 
-`insertBefore` を使うには、「どのノードの前か」を示す目印が要ります。**目印にできるのは、すでに画面にあるノードだけです**。まだ画面にないノードを渡しても、その前がどこなのか決まらないので、エラーになります。
+`insertBefore` を使うには、「どのノードの前か」を示す目印が要ります。DOM操作のAPIの仕様上、**目印にできるのは、すでに画面にあるノードだけです**。まだ画面にないノードを渡しても、その前がどこなのか決まらないので、エラーになります。
 
 そこで、入れる前に、**すでに画面にあるノードの中から、目印を1つ決めます**。そのための関数が、これから作る `nextDomOnPage` です。
 

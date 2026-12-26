@@ -2,7 +2,7 @@
 
 <Overview :step="5" />
 
-## 書けるようになること
+## おさらいとこのステップでやること
 
 値を変えてもう一度 `render` を呼べば、画面が変わるようになりました。書き方はこれで十分です。
 
@@ -32,13 +32,15 @@ createDom(<div>)        … 2番目の子のところ
 
 だから、続きから始めたければ、**進み具合を自分のデータとして持つ**必要があります。
 
-Reactは、`createElement` のオブジェクト1つごとに、**Fiber**という別のオブジェクトを作り、次の行き先をたどれるように、3本のつながりを持たせました。つながったFiberの全体を、これから**Fiberの木**と呼びます。
-
-![div・p・button のFiberが、child・sibling・parent でつながっている](./img/fiber-links.svg)
+Reactは、`createElement` のオブジェクト1つごとに、**Fiber**という別のオブジェクトを作り、次の行き先をたどれるように、ほかのFiberへの参照を持たせるようにしました。各Fiberは以下のような参照を持ちます。
 
 1. **`child`**：最初の子
 2. **`sibling`**：次の兄弟
 3. **`parent`**：親
+
+図示すると下の通りです。
+
+![div・p・button のFiberが、child・sibling・parent でつながっている](./img/fiber-links.svg)
 
 これがあれば、「今のFiber」1つを覚えておくだけで、次の行き先が決まります。
 
@@ -89,7 +91,7 @@ export type Fiber = { // [!code ++]
 let nextUnitOfWork: Fiber | null = null; // 次に処理するFiber。進み具合は、これ1つ // [!code ++]
 ```
 
-`render` は、いちばん上のFiberを1つ作って、ループを回すだけにします。
+`render` は、いちばん上のFiberを1つ作り、Fiberの木構造を更新するループを回すだけにします。
 
 ```ts
 // src/render.ts
@@ -109,7 +111,7 @@ export function render(el: MiniElement, container: Element): void {
 }
 ```
 
-そのループが `workLoop` です。`nextUnitOfWork` を処理しては、次のものに置き換えます。
+実際のループを行うのが `workLoop` です。`nextUnitOfWork` を順に処理していきます。
 
 ```ts
 // src/render.ts
@@ -121,7 +123,7 @@ function workLoop(): void { // [!code ++]
 } // [!code ++]
 ```
 
-`performUnitOfWork` は、Fiberを1つ処理します。子のFiberを作り、次に処理するFiberを返します。
+`performUnitOfWork` は、Fiberを1つ処理します。子のFiberを作りつつ、次に処理するFiberを返します。
 
 ```ts
 // src/render.ts
@@ -133,9 +135,9 @@ function performUnitOfWork(fiber: Fiber): Fiber | null { // [!code ++]
 } // [!code ++]
 ```
 
-`performUnitOfWork` の中で呼んでいる関数は、まだ作っていません。2つとも、ファイルの最後に足します。
+`makeChildFibers` が子のFiberを作って木構造とつなげる処理を行います。`nextFiber` が次に処理するFiberを返します。
 
-まず、子のFiberを作ってつなぐ `makeChildFibers` です。`props.children` を前から順に見て、1つずつFiberを作ります。親からつなぐのは最初の子だけで、2番目からは、1つ前の子の `sibling` につなぎます。`prev` は、その「1つ前の子」です。
+まず `makeChildFibers` から見ていきます。
 
 ```ts
 // src/render.ts
@@ -162,6 +164,8 @@ function makeChildFibers(fiber: Fiber): void { // [!code ++]
 } // [!code ++]
 ```
 
+`props.children` を前から順に見て、1つずつFiberを作ります。親からつなぐのは最初の子だけで、2番目からは、1つ前の子の `sibling` につなぎます。`prev` は、その「1つ前の子」です。
+
 続いて、次に処理するFiberを選ぶ `nextFiber` です。子がいれば子、いなければ兄弟を返します。兄弟もいなければ、兄弟のいるところまで親をさかのぼります。`ROOT` まで戻っても見つからなければ `null` を返し、`workLoop` が終わります。
 
 ```ts
@@ -179,16 +183,8 @@ function nextFiber(fiber: Fiber): Fiber | null { // [!code ++]
 ```
 
 ::: info 補足：`makeChildFibers` の `for` で、子孫が全部Fiberになるの？
-`makeChildFibers` は、次のように `props.children` を全部回しています。
 
-```ts
-// src/render.ts の makeChildFibers の中
-for (const childEl of fiber.props.children) {
-```
-
-そのため、ここで一気に、下のほうまでFiberになりそうに見えます。
-
-ですが、作るのは**すぐ下の子だけ**です。`props.children` は、全部の子孫が並んだ配列ではなく、入れ子になっているからです。
+木構造でこういう処理をあまり見ないので勘違いしやすいですが、作るのは**すぐ下の子だけ**です。
 
 ```ts
 // <div> の props.children
@@ -201,7 +197,7 @@ for (const childEl of fiber.props.children) {
 `<div>` を処理すると、`<p>` と `<button>` のFiberができます。`"count: "` のFiberができるのは、`<p>` の順番が来たときです。
 :::
 
-もう2つは、たどった順番をConsoleに出すための道具です。`depth` は字下げのために深さを数え、`label` はFiberを1行の文字にします。
+最後に、たどった順番をConsoleに出すための道具を作っておきます。`depth` は字下げのために深さを数える関数、`label` はFiberを1行の文字にする関数です。
 
 ```ts
 // src/render.ts
@@ -249,23 +245,14 @@ function label(fiber: Fiber): string { // [!code ++]
 
 再帰を使わずに、上から順にたどれました！　`""` は、まだ何も打っていない `{state.text}` の分です。
 
-エディタに「`createDom` が使われていない」と出ますが、次の節で使います。
+エディタに「`createDom` が使われていない」と怒られますが、次の節で使います。
 
 ## 5-2：DOMを作る
 
-順番にたどれるようになったので、今度は、たどりながらDOMを作ります。自分のDOMを作って、親のDOMに足す関数 `attachDom` を用意して、`performUnitOfWork` から呼びます。
-
-今の `createDom` は、子のDOMも再帰で作っています。子は自分の番が来たときに作られるので、`createDom` は1つ分だけにします。
+順番にたどれるようになったので、今度は、たどりながらDOMを作ります。自分のDOMを作って、親のDOMに足す関数 `attachDom` を用意します。
 
 ```ts
 // src/render.ts
-function performUnitOfWork(fiber: Fiber): Fiber | null {
-  console.log("  ".repeat(depth(fiber)) + label(fiber)); // [!code --]
-  attachDom(fiber); // [!code ++]
-  makeChildFibers(fiber);
-  return nextFiber(fiber);
-}
-
 // 自分の DOM を作り、親の DOM に渡す // [!code ++]
 function attachDom(fiber: Fiber): void { // [!code ++]
   if (!fiber.dom) { // [!code ++]
@@ -275,7 +262,14 @@ function attachDom(fiber: Fiber): void { // [!code ++]
     fiber.parent.dom!.appendChild(fiber.dom); // [!code ++]
   } // [!code ++]
 } // [!code ++]
+```
 
+親は必ず自分より先に処理されているので、`fiber.parent.dom` はもうできていることに注意してください。
+
+今の `createDom` は、子のDOMも再帰的に作ってしまうので1つ分だけ作るようにします。
+
+```ts
+// src/render.ts
 // el と、その下の子を、全部DOMに変える // [!code --]
 function createDom(el: MiniElement): Node { // [!code --]
   if (el.type === "TEXT_ELEMENT") { // [!code --]
@@ -296,7 +290,17 @@ function createDom(fiber: Fiber): Node { // [!code ++]
 }
 ```
 
-親は必ず自分より先に処理されているので、`fiber.parent.dom` はもうできています。
+`attachDom` を `performUnitOfWork` から呼びます。
+
+```ts
+// src/render.ts
+function performUnitOfWork(fiber: Fiber): Fiber | null {
+  console.log("  ".repeat(depth(fiber)) + label(fiber)); // [!code --]
+  attachDom(fiber); // [!code ++]
+  makeChildFibers(fiber);
+  return nextFiber(fiber);
+}
+```
 
 ### 動かしてみる
 
@@ -328,7 +332,12 @@ export function startRender(el: MiniElement, container: Element): void { // [!co
   };
   workLoop(); // [!code --]
 }
+```
 
+続いて `step` を作ります。デバッグ用の出力がある以外は、`performUnitOfWork` と同じです。
+
+```ts
+// src/render.ts
 // 実験用：1つだけ進める // [!code ++]
 export function step(): void { // [!code ++]
   if (!nextUnitOfWork) { // [!code ++]
