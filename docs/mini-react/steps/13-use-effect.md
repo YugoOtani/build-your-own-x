@@ -270,29 +270,17 @@ function Greeting() {
 
 `commitRoot` の中で `setPlace` が呼ばれると、`wipRoot` に新しい木が入ります。その直後の `wipRoot = null` が、それを**消して**しまいます。ステップ10の「コンポーネントの中で直接 `setCount` を呼ぶ」と、同じ種類の問題です。
 
-描画の仕事をしている最中に、次の描画を始めなければよいわけです。`commitRoot` の中で動かすのをやめて、`MessageChannel` の次の回まで待ちましょう。次の回で動かす関数が、`runEffects` です。
+描画の仕事をしている最中に、次の描画を始めなければよいわけです。`commitRoot` の中で動かすのをやめて、`MessageChannel` の次の回まで待ちましょう。
+
+まず、次の回を待つ処理を入れておく配列 `pendingEffects` を用意します。
 
 ```ts
 // src/render.ts
 let effects: Effect[] = []; // 画面に出したあとに動かす処理
 let pendingEffects: Effect[] = []; // 画面に出し終わって、次の回で動かす処理 // [!code ++]
-// ……
-function commitRoot(root: Fiber): void {
-  // ……
-  for (const run of effects) run();
-}
-
-// 画面に出し終わった useEffect を動かす // [!code ++]
-function runEffects(): void { // [!code ++]
-  const calls = pendingEffects; // [!code ++]
-  pendingEffects = []; // [!code ++]
-  for (const run of calls) run(); // [!code ++]
-} // [!code ++]
 ```
 
-`pendingEffects` は、画面に出し終わって、次の回を待っている処理の配列です。`runEffects` は、それを取り出して空にしてから、順に動かします。先に空にしておくのは、同じ処理を2回動かさないためです。
-
-`pendingEffects` に入れるのは、`commitRoot` です。今までここで動かしていたのをやめて、`effects` の中身を渡します。そのあと `scheduleWork` を呼んで、次の回を予約します。
+ここに入れるのは、`commitRoot` です。今までここで動かしていたのをやめて、`effects` の中身を渡します。そのあと `scheduleWork` を呼んで、次の回を予約します。
 
 ```ts
 // src/render.ts
@@ -305,7 +293,22 @@ function commitRoot(root: Fiber): void {
 }
 ```
 
-次の回が来たら、`onmessage` の中で `runEffects` を呼びます。`workLoop` より先に呼ぶのは、次の計算を始める前に、前回の画面の分を済ませておくためです。
+入れた処理を取り出して動かすのが、`runEffects` です。`commitRoot` の下に作ります。
+
+```ts
+// src/render.ts
+
+// 画面に出し終わった useEffect を動かす // [!code ++]
+function runEffects(): void { // [!code ++]
+  const calls = pendingEffects; // [!code ++]
+  pendingEffects = []; // [!code ++]
+  for (const run of calls) run(); // [!code ++]
+} // [!code ++]
+```
+
+動かす前に `pendingEffects` を空にしておくのは、同じ処理を2回動かさないためです。
+
+最後に、次の回が来たら `runEffects` が動くように、`onmessage` の中で呼びます。`workLoop` より先に呼ぶのは、次の計算を始める前に、前回の画面の分を済ませておくためです。
 
 ```ts
 // src/render.ts
