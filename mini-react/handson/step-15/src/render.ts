@@ -42,25 +42,18 @@ let effects: EffectCall[] = []; // 画面に出したあとに動かす処理
 let pendingEffects: EffectCall[] = []; // 画面に出し終わって、次の回で動かす処理
 let pendingDeleted: Fiber[] = []; // 画面から消えたので、後始末をするFiber
 
-// デバッガに見せる、その瞬間の変数
-export type Moment = {
-  kind: "start" | "work" | "commit" | "end";
-  fiber: Fiber | null;   // 今の1手で扱った Fiber
-  root: Fiber;           // 作りかけの木（wipRoot）
-  next: Fiber | null;    // nextUnitOfWork
-  changed: Fiber[];
-  deleted: Fiber[];
-};
+// デバッガへの知らせ。fiber は、start と end では ROOT、work では今処理した Fiber
+export type Moment = { kind: "start" | "work" | "end"; fiber: Fiber };
 
-// 1手ごとに呼ぶ関数。デバッガを使わないときは null のまま
+// 知らせを受け取る関数。デバッガを使わないときは null のまま
 let observer: ((moment: Moment) => void) | null = null;
 
 export function observe(fn: (moment: Moment) => void): void {
   observer = fn;
 }
 
-function notify(kind: Moment["kind"], fiber: Fiber | null): void {
-  observer?.({ kind, fiber, root: wipRoot!, next: nextUnitOfWork, changed, deleted });
+function notify(kind: Moment["kind"], fiber: Fiber): void {
+  observer?.({ kind, fiber });
 }
 
 // el を画面に出す。container は描画先の要素
@@ -105,7 +98,7 @@ function startRender(el: MiniElement, container: Element): void {
   adopted = [];
   hydrationMismatch = null;
   nextUnitOfWork = wipRoot;
-  notify("start", null);
+  notify("start", wipRoot);
 }
 
 
@@ -151,7 +144,6 @@ function commitRoot(root: Fiber): void {
   for (const fiber of adopted) attachEvents(fiber.dom!, fiber.props);
   for (const fiber of deleted) {
     removeChild(domParent(fiber).dom!, domChild(fiber).dom!);
-    notify("commit", fiber);
   }
   for (const fiber of changed) {
     if (fiber.alternate) {
@@ -160,7 +152,6 @@ function commitRoot(root: Fiber): void {
     if (!isPlaced(fiber)) {
       insertBefore(domParent(fiber).dom!, fiber.dom!, nextPlacedDomOnPage(fiber)); // 追加か移動
     }
-    notify("commit", fiber);
   }
   changed = [];
   deleted = [];

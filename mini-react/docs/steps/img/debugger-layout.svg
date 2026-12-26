@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 250" width="480" height="250">
+  <title>子のないFiberに左から列を渡し、親は子の真ん中に置く</title>
+  <style>
+    text { font: 15px "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; fill: #1f2328; }
+    .code { font-family: Menlo, Consolas, monospace; font-size: 14px; }
+    .mid { text-anchor: middle; } .bold { font-weight: 700; } .sub { fill: #57606a; font-size: 13px; }
+    rect, path { fill: none; stroke: #6b7280; stroke-width: 1.5; }
+    .bg { fill: #fff; stroke: none; } .new { stroke: #2563eb; } .t-new { fill: #2563eb; } .col { stroke: #d0d7de; stroke-dasharray: 4 4; }
+    .arrow { marker-end: url(#a); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#6b7280;stroke:none"/></marker></defs>
+  <rect class="bg" width="480" height="250" rx="8"/>
+  <path class="col" d="M100 44 V236"/><text class="mid bold t-new" x="100" y="34">0</text>
+  <path class="col" d="M200 44 V236"/><text class="mid bold t-new" x="200" y="34">1</text>
+  <path class="col" d="M300 44 V236"/><text class="mid bold t-new" x="300" y="34">2</text>
+  
+  <text class="sub" x="14" y="34">x</text>
+  <path d="M225 90 V103 H150 V116"/>
+  <path d="M225 90 V103 H300 V116"/>
+  <path d="M150 150 V163 H100 V176"/>
+  <path d="M150 150 V163 H200 V176"/>
+  <rect class="" style="fill:#fff" x="185" y="56" width="80" height="34" rx="5"/><text class="mid" x="225" y="78">親</text>
+  <rect class="" style="fill:#fff" x="110" y="116" width="80" height="34" rx="5"/><text class="mid" x="150" y="138">親</text>
+  <rect class="new" style="fill:#fff" x="260" y="116" width="80" height="34" rx="5"/><text class="mid" x="300" y="138">子なし</text>
+  <rect class="new" style="fill:#fff" x="60" y="176" width="80" height="34" rx="5"/><text class="mid" x="100" y="198">子なし</text>
+  <rect class="new" style="fill:#fff" x="160" y="176" width="80" height="34" rx="5"/><text class="mid" x="200" y="198">子なし</text>
+</svg>

@@ -1,68 +1,49 @@
 import * as MiniReact from "../src/mini-react";
 import { useEffect, useState } from "../src/mini-react";
-import { STEPS_MESSAGE, type FiberView, type Step } from "../src/record";
+import { layout, type TreeNode } from "../src/layout";
+import { STEPS_MESSAGE, type Step } from "../src/record";
 import { findRoute, Link, usePath, type Params, type Route } from "../src/router";
 
-// 木の1行分。before と after の両方で、同じ並びを使う
-type Row = { id: number; view: FiberView | undefined; added: boolean };
+const COLUMN = 116; // 1列の幅
+const ROW = 60;     // 1段の高さ
 
-function TreeRow({ row, current }: { row: Row; current: boolean }) {
-  const { view, added } = row;
-  if (!view) return jsx{ <li className="row missing"></li> };
-  const names = ["row", view.done ? "" : "waiting", added ? "added" : "", current ? "current" : ""];
-  return jsx{
-    <li className={names.join(" ")} style={`padding-left: ${8 + view.depth * 16}px`}>
-      {view.done ? "●" : "○"} {view.name} {view.state}{view.position}
-      {view.moved ? jsx{ <span className="mark moved">moved</span> } : ""}
-      {view.changed ? jsx{ <span className="mark changed">changed</span> } : ""}
-    </li>
-  };
-}
-
-// 変数1つ分
-type Var = { name: string; items: string[]; oldCount: number };
-
-function VarRow({ name, items, oldCount }: Var) {
-  return jsx{
-    <dl className="vars">
-      <dt>{name}</dt>
-      <dd className={name === "changed" ? "" : "short"}>
-        {items.map((text, i) => jsx{ <span className={i < oldCount ? "item" : "item added"}>{text}</span> })}
-      </dd>
-    </dl>
-  };
-}
-
-// step の変数を並べる。old にもう入っていた分は、oldCount で分かるようにする
-function varsOf(step: Step, old: Step): Var[] {
+// 親の下から子の上までを、縦・横・縦の3本でつなぐ
+function lineStyles({ x, depth, parent }: TreeNode): string[] {
+  if (!parent) return [];
+  const from = parent.x * COLUMN + 51;
+  const to = x * COLUMN + 51;
+  const bottom = parent.depth * ROW + 36;
   return [
-    { name: "nextUnitOfWork", items: [step.next], oldCount: step.next === old.next ? 1 : 0 },
-    { name: "changed", items: step.changed, oldCount: old.changed.length },
-    { name: "deleted", items: step.deleted, oldCount: old.deleted.length },
+    `left: ${from}px; top: ${bottom}px; width: 2px; height: 12px`,
+    `left: ${Math.min(from, to)}px; top: ${bottom + 11}px; width: ${Math.abs(to - from) + 2}px; height: 2px`,
+    `left: ${to}px; top: ${bottom + 11}px; width: 2px; height: ${depth * ROW - bottom - 11}px`,
   ];
 }
 
-function Column({ title, vars, rows, current }: { title: string; vars: Var[]; rows: Row[]; current: number | null }) {
+function NodeBox({ node, name }: { node: TreeNode; name: string }) {
   return jsx{
-    <div>
-      <h2>{title}</h2>
-      {vars.map((v) => jsx{ <VarRow key={v.name} name={v.name} items={v.items} oldCount={v.oldCount} /> })}
-      <ul className="tree">
-        {rows.map((row) => jsx{ <TreeRow key={row.id} row={row} current={row.id === current} /> })}
-      </ul>
+    <div className={name} style={`left: ${node.x * COLUMN}px; top: ${node.depth * ROW}px`}>
+      {node.view.name}
     </div>
   };
 }
 
-// 1手の前と後を並べる
-function BeforeAfter({ before, after }: { before: Step; after: Step }) {
-  const oldViews = new Map(before.fibers.map((view) => [view.id, view]));
-  const beforeRows = after.fibers.map(({ id }) => ({ id, view: oldViews.get(id), added: false }));
-  const afterRows = after.fibers.map((view) => ({ id: view.id, view, added: !oldViews.has(view.id) }));
+// t 手目までに作られた Fiber の木
+function Tree({ steps, t }: { steps: Step[]; t: number }) {
+  const nodes = layout(steps);
+  const shown = nodes.filter((node) => node.born <= t);
+  const width = (Math.max(...nodes.map((node) => node.x)) + 1) * COLUMN;
+  const height = (Math.max(...nodes.map((node) => node.depth)) + 1) * ROW;
+  const linesOf = (node: TreeNode) => lineStyles(node).map((style) => jsx{
+    <div className={node.born === t ? "line fresh" : "line"} style={style}></div>
+  });
+  const nameOf = ({ view, born }: TreeNode) => view.id === steps[t].id ? "node now" : born === t ? "node fresh" : "node";
   return jsx{
-    <div className="columns">
-      <Column title="before（呼ぶ前）" vars={varsOf(before, before)} rows={beforeRows} current={after.id} />
-      <Column title="after（呼んだ後）" vars={varsOf(after, before)} rows={afterRows} current={after.id} />
+    <div className="scroll">
+      <div className="tree" style={`width: ${width}px; height: ${height}px`}>
+        {shown.flatMap(linesOf)}
+        {shown.map((node) => jsx{ <NodeBox key={node.view.id} node={node} name={nameOf(node)} /> })}
+      </div>
     </div>
   };
 }
@@ -73,38 +54,37 @@ function Player({ t, last, setT }: { t: number; last: number; setT: (next: (t: n
   const running = playing && t < last;
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => setT((x) => Math.min(x + 1, last)), 400);
+    const id = setInterval(() => setT((x) => Math.min(x + 1, last)), 700);
     return () => clearInterval(id);
   }, [running, last]);
   const go = (to: number) => {
     setPlaying(false);
-    setT(() => Math.max(1, Math.min(to, last)));
+    setT(() => Math.max(0, Math.min(to, last)));
   };
   const toggle = () => {
-    if (t === last) setT(() => 1);
+    if (t === last) setT(() => 0);
     setPlaying(!running);
   };
   return jsx{
     <div className="player">
       <button onClick={() => go(t - 1)}>前へ</button>
-      <button onClick={toggle}>{running ? "止める" : "再生"}</button>
       <button onClick={() => go(t + 1)}>次へ</button>
-      <input type="range" min="1" max={String(last)} value={String(t)}
+      <button onClick={toggle}>{running ? "止める" : "再生"}</button>
+      <input type="range" min="0" max={String(last)} value={String(t)}
         onInput={(e: Event) => go(Number((e.target as HTMLInputElement).value))} />
-      <span>{t} / {last}</span>
     </div>
   };
 }
 
-// 対象アプリから届いた記録と、今見ている位置
+// 対象アプリから届いた記録と、今見ている手
 function useSteps() {
   const [steps, setSteps] = useState<Step[]>([]);
-  const [t, setT] = useState(1);
+  const [t, setT] = useState(0);
   useEffect(() => {
     const receive = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.data?.type !== STEPS_MESSAGE) return;
       setSteps(e.data.steps);
-      setT(1);
+      setT(0);
     };
     addEventListener("message", receive);
     return () => removeEventListener("message", receive);
@@ -112,24 +92,28 @@ function useSteps() {
   return { steps, t, setT };
 }
 
+// 記録の t 手目を見せる
+function Viewer({ steps, t, setT }: { steps: Step[]; t: number; setT: (next: (t: number) => number) => void }) {
+  return jsx{
+    <section className="inside">
+      <Player t={t} last={steps.length - 1} setT={setT} />
+      <div className="legend">
+        <span><i className="now"></i> 今処理したFiber</span>
+        <span><i className="fresh"></i> 今回作られたFiber</span>
+      </div>
+      <Tree steps={steps} t={t} />
+    </section>
+  };
+}
+
 function Debugger({ params }: { params: Params }) {
   const { steps, t, setT } = useSteps();
-  const after = steps[t];
   return jsx{
     <div className="panes">
       <section className="app">
-        <h2>対象アプリ（ここを操作する）</h2>
         <iframe src={`/target/${params.demo}`}></iframe>
-        <h2>この時点の画面（写し）</h2>
-        <div className="screen" innerHTML={after ? after.html : ""}></div>
       </section>
-      {after ? jsx{
-        <section className="inside">
-          <Player t={t} last={steps.length - 1} setT={setT} />
-          <p className="call">{after.call}</p>
-          <BeforeAfter before={steps[t - 1]} after={after} />
-        </section>
-      } : ""}
+      {steps.length > 0 ? jsx{ <Viewer steps={steps} t={t} setT={setT} /> } : ""}
     </div>
   };
 }
@@ -146,7 +130,7 @@ export function DebugPage({ path }: { path: string }) {
   return jsx{
     <div>
       <nav>
-        <span>Fiberデバッガ</span> <Link to="/debug/counter">カウンター</Link> <Link to="/debug/list">並べ替え</Link>
+        <Link to="/debug/counter">カウンター</Link> <Link to="/debug/list">並べ替え</Link>
       </nav>
       <Current key={current} params={params} />
     </div>
