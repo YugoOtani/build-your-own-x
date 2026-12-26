@@ -3,7 +3,7 @@ name: docs
 on:
   push:
     branches: [main]
-    paths: ["mini-react/docs/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 permissions:
@@ -23,18 +23,18 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     defaults:
       run:
-        working-directory: mini-react/docs
+        working-directory: docs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: mini-react/docs/package-lock.json
+          cache-dependency-path: docs/package-lock.json
       - run: npm ci
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: mini-react/docs/.vitepress/dist
+          path: docs/.vitepress/dist
       - id: deployment
         uses: actions/deploy-pages@v4
