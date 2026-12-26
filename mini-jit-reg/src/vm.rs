@@ -1,5 +1,6 @@
 use crate::bytecode::{Function, Instr};
 use crate::value::Value;
+use crate::jit;
 
 const MAX_REGISTERS: usize = 64 * 1024;
 // 1フレームあたりのレジスタ個数の最大値.
@@ -34,9 +35,29 @@ impl Vm {
     }
 
     pub fn run(&mut self, functions: &[Function], args: &[Value]) -> Result<Value, VmError> {
+        self.start(args);
+        self.resume(functions)
+    }
+
+    fn start(&mut self, args: &[Value]) {
         self.registers[..args.len()].copy_from_slice(args);
         self.frames.clear();
         self.frames.push(Frame { function: 0, pc: 0, base: 0, return_to: 0 });
+    }
+
+    pub fn run_with_jit(
+        &mut self,
+        functions: &[Function],
+        args: &[Value],
+    ) -> Result<Value, VmError> {
+        self.start(args);
+        let code = jit::compile(&functions[0]);
+        let next_pc = code.run(&mut self.registers);
+        self.current_frame().pc = next_pc;
+        self.resume(functions)
+    }
+
+    fn resume(&mut self, functions: &[Function]) -> Result<Value, VmError> {
         loop {
             let frame = self.current_frame();
             let instr = functions[frame.function].code[frame.pc];

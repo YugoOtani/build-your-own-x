@@ -37,6 +37,9 @@ impl Value {
             _ => None,
         }
     }
+    pub fn bits(self) -> u64 {
+        self.0
+    }
 }
 
 impl fmt::Debug for Value {

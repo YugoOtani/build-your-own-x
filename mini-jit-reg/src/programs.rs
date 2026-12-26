@@ -1,6 +1,7 @@
 use crate::bytecode::{Function, Instr::*};
 
 // r0 = n, r1 = s, r2 = i, r3 = 定数1, r4 = 比較の結果
+#[allow(dead_code)]
 pub fn sum() -> Function {
     let code = vec![
         LoadInt { dst: 1, value: 0 },
@@ -17,6 +18,7 @@ pub fn sum() -> Function {
 }
 
 // r0 = a, r1 = b
+#[allow(dead_code)]
 pub fn add() -> Function {
     let code = vec![
         Add { dst: 0, a: 0, b: 1 },
@@ -25,6 +27,7 @@ pub fn add() -> Function {
     Function { name: "add", code }
 }
 
+#[allow(dead_code)]
 pub fn fib() -> Function {
     let code = vec![
         LoadInt { dst: 1, value: 1 },
@@ -43,6 +46,7 @@ pub fn fib() -> Function {
     Function { name: "fib", code }
 }
 
+#[allow(dead_code)]
 pub fn forever() -> Function {
     let code = vec![
         LoadInt { dst: 0, value: 0 },
