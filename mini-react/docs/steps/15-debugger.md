@@ -188,16 +188,22 @@ function notify(kind: Moment["kind"], fiber: Fiber): void { // [!code ++]
 
 ```ts
 // src/render.ts
+function startRender(el: MiniElement, container: Element): void {
+  // ……
   nextUnitOfWork = wipRoot;
   notify("start", wipRoot); // [!code ++]
 }
 // ……
+function workLoop(): void {
+  // ……
     nextUnitOfWork = performUnitOfWork(nextUnitOfWork); // [!code --]
     const fiber: Fiber = nextUnitOfWork; // [!code ++]
     nextUnitOfWork = performUnitOfWork(fiber); // [!code ++]
     notify("work", fiber); // [!code ++]
   }
 // ……
+function commitRoot(root: Fiber): void {
+  // ……
   currentRoot = root; // 今回の木が、次の比較相手になる
   notify("end", root); // [!code ++]
 ```
@@ -298,6 +304,8 @@ export type Step = {
 
 次に、`observe` に登録する関数 `record` を作ります。1手ごとに `takeStep` で写しを作り、`steps` にためます。`takeStep` は、このすぐあとに作ります。
 
+`start` が届いたら、`steps` を空にします。計算の途中で `setState` が呼ばれると、描画は最初からやり直しになります（7-3）。そのたびに `start` が届くので、途中で捨てられた分は混ざりません。
+
 ```ts
 // src/record.ts
 
@@ -309,21 +317,28 @@ export function record({ kind, fiber }: Moment): void { // [!code ++]
   if (kind === "work") addStep(takeStep(fiber)); // [!code ++]
   if (kind === "end") print(); // [!code ++]
 } // [!code ++]
+```
 
+`addStep` は、子のあるFiberの手だけを残します。文字のFiberには子がないので、処理しても木は変わりません。残さないでおくと、残った手では必ず木が育ちます。
+
+```ts
+// src/record.ts
 // 文字のように、子を持たない Fiber の手は、木が変わらないので残さない // [!code ++]
 function addStep(step: Step): void { // [!code ++]
   if (step.children.length > 0) steps.push(step); // [!code ++]
 } // [!code ++]
+```
 
+`end` が届いたら、`print` で、たまった手をConsoleに出します。
+
+```ts
+// src/record.ts
 // 1手を1行にして、Consoleに出す // [!code ++]
 function print(): void { // [!code ++]
   const lines = steps.map(({ name, children }) => `${name} → ${children.map((child) => child.name).join("、")}`); // [!code ++]
   console.log(lines.join("\n")); // [!code ++]
 } // [!code ++]
 ```
-
-1. **`start` で空にする**：計算の途中で `setState` が呼ばれると、描画は最初からやり直しになります（7-3）。そのたびに `start` が届くので、途中で捨てられた分は混ざりません。
-2. **`addStep`**：文字のFiberには子がないので、処理しても木は変わりません。残さないでおくと、残った手では必ず木が育ちます。
 
 ### 1手分を写す
 
@@ -437,6 +452,8 @@ export const STEPS_MESSAGE = "mini-react-steps"; // [!code ++]
 
 let steps: Step[] = []; // [!code ++]
 // ……
+export function record({ kind, fiber }: Moment): void {
+  // ……
   if (kind === "end") print(); // [!code --]
   if (kind === "end") send(); // [!code ++]
 }
@@ -773,9 +790,10 @@ function Viewer({ steps, t, setT }: { steps: Step[]; t: number; setT: (next: (t:
       <Tree steps={steps} t={t} /> // [!code ++]
     </section>
 // ……
+function Debugger({ params }: { params: Params }) {
   const { steps } = useSteps(); // [!code --]
   const { steps, t, setT } = useSteps(); // [!code ++]
-// ……
+  // ……
       {steps.length > 0 ? jsx{ <Viewer steps={steps} /> } : ""} // [!code --]
       {steps.length > 0 ? jsx{ <Viewer steps={steps} t={t} setT={setT} /> } : ""} // [!code ++]
 ```
@@ -859,6 +877,8 @@ function Player({ t, last, setT }: { t: number; last: number; setT: (next: (t: n
 
 ```tsx
 // ui/Debugger.mx
+function Viewer({ steps, t, setT }: { steps: Step[]; t: number; setT: (next: (t: number) => number) => void }) {
+  // ……
       <button onClick={() => setT((x) => Math.min(x + 1, steps.length - 1))}>次へ</button> // [!code --]
       <Player t={t} last={steps.length - 1} setT={setT} /> // [!code ++]
 ```

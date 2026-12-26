@@ -107,6 +107,8 @@ function renderAttrs(props: Props): string { // [!code ++]
 import type { MiniElement } from "./mini-react"; // [!code --]
 import type { MiniElement, Props } from "./mini-react"; // [!code ++]
 // ……
+export function renderToString(el: MiniElement): string {
+  // ……
   const children = el.props.children.map(renderToString).join("");
   return `<${el.type}>${children}</${el.type}>`; // [!code --]
   return `<${el.type}${renderAttrs(el.props)}>${children}</${el.type}>`; // [!code ++]
@@ -242,11 +244,15 @@ function escapeHtml(s: string): string { // [!code ++]
 
 ```ts
 // src/render-to-string.ts
+export function renderToString(el: MiniElement): string {
+  // ……
   if (el.type === "TEXT_ELEMENT") {
     return el.props.nodeValue; // [!code --]
     return escapeHtml(el.props.nodeValue); // [!code ++]
   }
 // ……
+function renderAttrs(props: Props): string {
+  // ……
     const name = ATTR_NAMES[key] ?? key;
     out += ` ${name}="${value}"`; // [!code --]
     out += ` ${name}="${escapeHtml(String(value))}"`; // [!code ++]
@@ -322,6 +328,8 @@ sh gen.sh && npx tsx src/ssr.ts
 
 ```ts
 // src/render-to-string.ts
+function renderAttrs(props: Props): string {
+  // ……
     if (key === "children") continue;
     if (value === null || value === undefined || value === false) continue; // [!code ++]
     if (typeof value === "function") continue; // [!code ++]

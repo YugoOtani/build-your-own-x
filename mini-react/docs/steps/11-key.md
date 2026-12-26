@@ -26,6 +26,7 @@ function Item({ text }: { text: string }) {
   return jsx{ <li>{text} <button onClick={() => setLikes((n) => n + 1)}>いいね {likes}</button></li> }; // [!code ++]
 }
 // ……
+function ItemList({ length }: { length: number }) {
   const [items, setItems] = useState(Array.from({ length }, (_, i) => `項目 ${i}`));
   const [next, setNext] = useState(length);  // 次に足す項目の番号 // [!code ++]
   const add = () => { // [!code ++]
@@ -37,7 +38,7 @@ function Item({ text }: { text: string }) {
 ボタンは、「1件消す」の代わりに、次の5つを並べます。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の ItemList の中 -->
       <button onClick={() => setItems((xs) => xs.slice(0, -1))}>1件消す</button> <!-- [!code --] -->
       <button onClick={add}>先頭に足す</button> <!-- [!code ++] -->
       <button onClick={() => setItems((xs) => xs.slice(1))}>先頭を消す</button> <!-- [!code ++] -->
@@ -82,6 +83,8 @@ export type MiniElement = { // [!code ++]
   props: Props; // [!code ++]
 }; // [!code ++]
 // ……
+export function createElement(
+  // ……
 ): MiniElement {
   const { key, ...rest } = props ?? {}; // key だけを抜き取る // [!code ++]
   return {
@@ -91,6 +94,8 @@ export type MiniElement = { // [!code ++]
       ...props, // 属性を、そのまま並べる // [!code --]
       ...rest, // [!code ++]
 // ……
+function createTextElement(text: string | number): MiniElement {
+  return {
     type: "TEXT_ELEMENT",
     key: null, // [!code ++]
 ```
@@ -100,7 +105,7 @@ export type MiniElement = { // [!code ++]
 一覧の `Item` に、`key` を付けておきます。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の ItemList の中 -->
         {items.map((x) => jsx{ <Item text={x} /> })} <!-- [!code --] -->
         {items.map((x) => jsx{ <Item key={x} text={x} /> })} <!-- [!code ++] -->
 ```
@@ -123,6 +128,8 @@ export type Fiber = {
   type: string | Component; // タグの名前か、関数
   key: string | null; // [!code ++]
 // ……
+function startRender(el: MiniElement, container: Element): void {
+  // ……
     type: "ROOT",
     key: null, // [!code ++]
 ```
@@ -378,6 +385,8 @@ export type Fiber = {
   moved: boolean; // 前回もいたが、DOMを動かす必要があるか // [!code ++]
 }
 // ……
+function startRender(el: MiniElement, container: Element): void {
+  // ……
     key: null,
     index: 0, // [!code ++]
     // ……
@@ -390,9 +399,12 @@ export type Fiber = {
 
 ```ts
 // src/render.ts
+function reconcileChildren(parent: Fiber): void {
   const news: NewChild[] = childElements(parent).map((el) => ({ el, old: null })); // [!code --]
   const news: NewChild[] = childElements(parent).map((el) => ({ el, old: null, moved: false })); // [!code ++]
 // ……
+type NewChild = {
+  // ……
   old: Fiber | null;   // 引き継ぐ前回の Fiber（null なら新しい子）
   moved: boolean;      // 引き継ぐ DOM を動かすか // [!code ++]
 };
@@ -436,6 +448,8 @@ function markMoved(parent: Fiber, news: NewChild[]): void {
 
 ```ts
 // src/render.ts
+function reconcileChildren(parent: Fiber): void {
+  // ……
   matchChildren(news, olds);
   markMoved(parent, news); // [!code ++]
   linkChildren(parent, news.map((n) => createFiber(n, parent))); // [!code --]
@@ -454,6 +468,8 @@ function createFiber({ el, old, moved }: NewChild, index: number, parent: Fiber)
 
 ```ts
 // src/render.ts
+function prepareDom(fiber: Fiber): void {
+  // ……
     if (propsChanged(fiber.alternate.props, fiber.props)) changed.push(fiber); // [!code --]
     if (fiber.moved || propsChanged(fiber.alternate.props, fiber.props)) changed.push(fiber); // [!code ++]
 ```
@@ -462,6 +478,8 @@ function createFiber({ el, old, moved }: NewChild, index: number, parent: Fiber)
 
 ```ts
 // src/render.ts
+function commitRoot(root: Fiber): void {
+  // ……
     if (fiber.alternate) {
       updateDom(fiber.dom!, fiber.alternate.props, fiber.props); // 書き換え
     } else { // [!code --]
@@ -486,6 +504,8 @@ function createFiber({ el, old, moved }: NewChild, index: number, parent: Fiber)
 
 ```ts
 // src/render.ts
+function commitRoot(root: Fiber): void {
+  // ……
     if (isNew(fiber) || fiber.moved) { // [!code --]
       insertBefore(domParent(fiber).dom!, fiber.dom!, nextDomOnPage(fiber)); // 追加か移動 // [!code --]
     if (!isPlaced(fiber)) { // [!code ++]

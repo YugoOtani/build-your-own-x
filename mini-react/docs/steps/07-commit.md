@@ -39,6 +39,14 @@ Reactの仕組みを調べると必ず出てくる、2つの段階です。
 
 1は、行ごと消します。先に空にすると、計算が終わるまで、何もない画面が見えてしまうからです。古い画面は、新しいものができるまで残しておきます。
 
+```ts
+// src/render.ts
+export function startRender(el: MiniElement, container: Element): void {
+  startedAt = performance.now();
+  container.replaceChildren(); // [!code --]
+  nextUnitOfWork = {
+```
+
 2は、親が `ROOT` のときだけ、つながないようにします。`ROOT` だけを特別に扱うのは、`ROOT` のDOMが、**最初から画面にある**からです。`index.html` に書いてある `<div id="root">` なので、そこに `appendChild` を行うと、その瞬間に画面に出てしまいます。
 
 | 親 | 親のDOM | `appendChild` を行うと |
@@ -50,9 +58,7 @@ Reactの仕組みを調べると必ず出てくる、2つの段階です。
 
 ```ts
 // src/render.ts
-  startedAt = performance.now();
-  container.replaceChildren(); // [!code --]
-  nextUnitOfWork = {
+function attachDom(fiber: Fiber): void {
   // ……
   if (fiber.parent) { // [!code --]
   if (fiber.parent && fiber.parent.type !== "ROOT") { // [!code ++]
@@ -79,16 +85,44 @@ Reactの仕組みを調べると必ず出てくる、2つの段階です。
 let nextUnitOfWork: Fiber | null = null; // 次に処理するFiber。進み具合は、これ1つ
 
 let wipRoot: Fiber | null = null; // 作業中の木の、いちばん上 // [!code ++]
-// ……
+```
+
+`wipRoot` に木を入れるのは、`startRender` です。いちばん上のFiberを `wipRoot` に入れ、`nextUnitOfWork` も同じところから始めます。このあと `nextUnitOfWork` は進んでいきますが、`wipRoot` は動きません。
+
+```ts
+// src/render.ts
+export function startRender(el: MiniElement, container: Element): void {
   startedAt = performance.now();
   nextUnitOfWork = { // [!code --]
   wipRoot = { // [!code ++]
-  // ……
+    type: "ROOT",
+    props: { children: [el] },
+    dom: container,
+    parent: null,
+    child: null,
     sibling: null,
   };
   nextUnitOfWork = wipRoot; // [!code ++]
 }
-// ……
+```
+
+次は、画面に出す `commitRoot` です。`workLoop` のすぐ下に作ります。`<div id="root">` の中身を、`root.child` のDOMに入れ替えます。1つ入れ替えるだけで済むのは、2万件の `<li>` も、もうその中につながっているからです。`appendChild` ではなく `replaceChildren` を使うのは、残しておいた古い画面を、同時に外すためです。
+
+```ts
+// src/render.ts
+// できあがった木を、画面に出す // [!code ++]
+function commitRoot(root: Fiber): void { // [!code ++]
+  (root.dom as Element).replaceChildren(root.child!.dom!); // [!code ++]
+} // [!code ++]
+```
+
+最後に、`workLoop` から `commitRoot` を呼びます。呼ぶのは、残りがなくなったときです。画面に出し終わった木は、もう「作業中」ではないので、`wipRoot` を `null` に戻します。
+
+```ts
+// src/render.ts
+function workLoop(): void {
+  // ……
+  if (nextUnitOfWork) {
     scheduleWork();
   } else { // [!code --]
   } else if (wipRoot) { // [!code ++]
@@ -97,16 +131,7 @@ let wipRoot: Fiber | null = null; // 作業中の木の、いちばん上 // [!c
     wipRoot = null; // [!code ++]
   }
 }
-
-// できあがった木を、画面に出す // [!code ++]
-function commitRoot(root: Fiber): void { // [!code ++]
-  (root.dom as Element).replaceChildren(root.child!.dom!); // [!code ++]
-} // [!code ++]
 ```
-
-1. **`startRender`**：いちばん上のFiberを `wipRoot` に入れ、`nextUnitOfWork` も同じところから始めます。`nextUnitOfWork` は進んでいきますが、`wipRoot` は動きません。
-2. **`workLoop`**：残りがなくなったら `commitRoot` を呼びます。画面に出し終わった木は、もう「作業中」ではないので、`wipRoot` を `null` に戻します。
-3. **`commitRoot`**：`<div id="root">` の中身を、`root.child` のDOMに入れ替えます。1つ入れ替えるだけで済むのは、2万件の `<li>` も、もうその中につながっているからです。`appendChild` ではなく `replaceChildren` を使うのは、残しておいた古い画面を、同時に外すためです。
 
 ステップ5で作った `step`・`depth`・`label` は、もう使わないので消しておきます。
 
@@ -281,6 +306,8 @@ function commitRoot(root: Fiber): void {
   replaceContent(root.dom!, root.child!.dom!); // [!code ++]
 }
 // ……
+function attachDom(fiber: Fiber): void {
+  if (!fiber.dom) {
     fiber.dom = createDom(fiber); // [!code --]
     fiber.dom = createDom(fiber.type, fiber.props); // [!code ++]
   }

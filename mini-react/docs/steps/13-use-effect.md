@@ -132,6 +132,8 @@ export function callComponent(component: Component, props: Props, impl: HookImpl
 import { callComponent, type MiniElement, type Props, type SetState } from "./mini-react"; // [!code --]
 import { callComponent, type HookImpl, type MiniElement, type Props, type SetState } from "./mini-react"; // [!code ++]
 // ……
+export function renderToString(el: MiniElement): string {
+  // ……
     return renderToString(callComponent(el.type, el.props, useInitialState)); // [!code --]
     return renderToString(callComponent(el.type, el.props, serverHooks)); // [!code ++]
 ```
@@ -154,6 +156,8 @@ import { callComponent, type Component, type Effect, type HookImpl, type MiniEle
 let deleted: Fiber[] = []; // 消すFiber（前回の木のもの）
 let effects: Effect[] = []; // 画面に出したあとに動かす処理 // [!code ++]
 // ……
+function startRender(el: MiniElement, container: Element): void {
+  // ……
   deleted = [];
   effects = []; // [!code ++]
   adopted = [];
@@ -180,6 +184,8 @@ function rerender(): void {
 
 ```ts
 // src/render.ts
+function childElements(fiber: Fiber): MiniElement[] {
+  // ……
     return [callComponent(fiber.type, fiber.props, useFiberState)]; // [!code --]
     return [callComponent(fiber.type, fiber.props, browserHooks)]; // [!code ++]
 ```
@@ -188,6 +194,8 @@ function rerender(): void {
 
 ```ts
 // src/render.ts
+function commitRoot(root: Fiber): void {
+  // ……
   currentRoot = root; // 今回の木が、次の比較相手になる
   for (const run of effects) run(); // [!code ++]
 }
@@ -200,6 +208,7 @@ function rerender(): void {
 import { useState } from "../src/mini-react"; // [!code --]
 import { useEffect, useState } from "../src/mini-react"; // [!code ++]
 // ……
+function Greeting() {
   const [text, setText] = useState("");
   useEffect(() => { document.title = `こんにちは、${text}`; }); // [!code ++]
 ```
@@ -235,7 +244,7 @@ function Greeting() {
 これを、`Page` の中に置きます。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Page の中 -->
       <ItemList length={3} />
       <Where /> <!-- [!code ++] -->
 ```
@@ -263,6 +272,8 @@ function Greeting() {
 let effects: Effect[] = []; // 画面に出したあとに動かす処理
 let pendingEffects: Effect[] = []; // 画面に出し終わって、次の回で動かす処理 // [!code ++]
 // ……
+function commitRoot(root: Fiber): void {
+  // ……
   for (const run of effects) run();
 }
 
@@ -280,6 +291,8 @@ function runEffects(): void { // [!code ++]
 
 ```ts
 // src/render.ts
+function commitRoot(root: Fiber): void {
+  // ……
   for (const run of effects) run(); // [!code --]
   pendingEffects = effects; // [!code ++]
   effects = []; // [!code ++]
@@ -291,6 +304,7 @@ function runEffects(): void { // [!code ++]
 
 ```ts
 // src/render.ts
+channel.port1.onmessage = () => {
   scheduled = false;
   runEffects(); // 次の計算を始める前に、前回の分を済ませる // [!code ++]
   workLoop();
@@ -438,6 +452,8 @@ function useFiberEffect(run: Effect, deps: Deps): void { // [!code ++]
 
 ```ts
 // src/render.ts
+function runEffects(): void {
+  // ……
   for (const run of calls) run(); // [!code --]
   for (const call of calls) startEffect(call); // [!code ++]
 }
@@ -481,9 +497,13 @@ if (depsChanged(hook.deps, deps)) {
 
 ```ts
 // ui/Page.mx
+function Where() {
+  // ……
   useEffect(() => setPlace("ブラウザ")); // [!code --]
   useEffect(() => setPlace("ブラウザ"), []); // [!code ++]
 // ……
+function Greeting() {
+  // ……
   useEffect(() => { document.title = `こんにちは、${text}`; }); // [!code --]
   useEffect(() => { document.title = `こんにちは、${text}`; }, [text]); // [!code ++]
 ```
@@ -525,7 +545,7 @@ function Item({ text }: { text: string }) {
 これも、`Page` の中に置きます。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Page の中 -->
       <Where />
       <Timer /> <!-- [!code ++] -->
 ```
@@ -570,6 +590,7 @@ type EffectHook = {                // useEffect 用 // [!code ++]
   cleanup: Cleanup | void;         // 最後に動かしたときに返ってきた後始末 // [!code ++]
 }; // [!code ++]
 // ……
+function useFiberEffect(run: Effect, deps: Deps): void {
   const hook = nextHook<EffectHook>({ deps: undefined }); // [!code --]
   const hook = nextHook<EffectHook>({ deps: undefined, cleanup: undefined }); // [!code ++]
 ```
@@ -578,6 +599,7 @@ type EffectHook = {                // useEffect 用 // [!code ++]
 
 ```ts
 // src/render.ts
+function startEffect({ hook, run, deps }: EffectCall): void {
   hook.deps = deps;
   run(); // [!code --]
   hook.cleanup = run(); // [!code ++]
@@ -588,6 +610,8 @@ type EffectHook = {                // useEffect 用 // [!code ++]
 
 ```ts
 // src/render.ts
+function startEffect({ hook, run, deps }: EffectCall): void {
+  // ……
   hook.cleanup = run();
 }
 
@@ -604,6 +628,8 @@ function stopEffect(hook: EffectHook): void { // [!code ++]
 
 ```ts
 // src/render.ts
+function runEffects(): void {
+  // ……
   pendingEffects = [];
   for (const { hook } of calls) stopEffect(hook); // [!code ++]
   for (const call of calls) startEffect(call);
@@ -616,6 +642,8 @@ function stopEffect(hook: EffectHook): void { // [!code ++]
 
 ```ts
 // ui/Page.mx
+function Timer() {
+  // ……
     console.log("開始", id, ms);
     return () => { console.log("停止", id); clearInterval(id); }; // [!code ++]
   }, [ms]);
@@ -656,7 +684,7 @@ function Item({ text }: { text: string }) {
 `Page` では、`Timer` の代わりにこれを置きます。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Page の中 -->
       <Timer /> <!-- [!code --] -->
       <TimerSwitch /> <!-- [!code ++] -->
 ```
@@ -682,10 +710,14 @@ for (const o of olds) if (!o.used) deleted.push(domChild(o.fiber));
 
 ```ts
 // src/render.ts
+function commitRoot(root: Fiber): void {
+  // ……
     removeChild(domParent(fiber).dom!, fiber.dom!); // [!code --]
     removeChild(domParent(fiber).dom!, domChild(fiber).dom!); // [!code ++]
   }
 // ……
+function reconcileChildren(parent: Fiber): void {
+  // ……
   for (const o of olds) if (!o.used) deleted.push(domChild(o.fiber)); // [!code --]
   for (const o of olds) if (!o.used) deleted.push(o.fiber); // [!code ++]
 ```
@@ -697,6 +729,8 @@ for (const o of olds) if (!o.used) deleted.push(domChild(o.fiber));
 let pendingEffects: EffectCall[] = []; // 画面に出し終わって、次の回で動かす処理
 let pendingDeleted: Fiber[] = []; // 画面から消えたので、後始末をするFiber // [!code ++]
 // ……
+function startRender(el: MiniElement, container: Element): void {
+  // ……
   pendingDeleted = deleted; // 次の行で空にする前に、移しておく // [!code ++]
   changed = [];
   deleted = [];
@@ -706,6 +740,7 @@ let pendingDeleted: Fiber[] = []; // 画面から消えたので、後始末を�
 
 ```ts
 // src/render.ts
+function runEffects(): void {
   const calls = pendingEffects;
   const removed = pendingDeleted; // [!code ++]
   pendingEffects = [];

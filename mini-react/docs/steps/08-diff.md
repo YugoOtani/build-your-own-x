@@ -85,6 +85,8 @@ function commitRoot(root: Fiber): void {
 export type State = { count: number; text: string; items: string[] }; // [!code --]
 export type State = { count: number; text: string; items: string[]; big: boolean }; // [!code ++]
 // ……
+export type Actions = {
+  // ……
   setText: (text: string) => void;
   removeItem: () => void; // [!code ++]
   toggleBig: () => void; // [!code ++]
@@ -94,7 +96,7 @@ export type State = { count: number; text: string; items: string[]; big: boolean
 画面には、ボタンと残りの件数を足します。`count` の行は、`big` によってタグを変えます。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の pageView の中 -->
     <div>
       <p>count: {state.count}</p> <!-- [!code --] -->
       {state.big <!-- [!code ++] -->
@@ -118,6 +120,9 @@ const state: State = {
   items: Array.from({ length: 3 }, (_, i) => `項目 ${i}`), // しばらく3件にする // [!code ++]
 };
 // ……
+const actions: Actions = {
+  // ……
+  setText(text) {
     state.text = text;
     update();
   },
@@ -245,6 +250,8 @@ function makeChildFibers(fiber: Fiber): void {
 
 ```ts
 // src/render.ts
+function makeChildFibers(fiber: Fiber): void {
+  // ……
     const same = old !== null && old.type === childEl.type;
     console.log(same ? "同じ" : "新しい", childEl.type); // 確認したら消す // [!code --]
     const newFiber: Fiber = {
@@ -410,6 +417,8 @@ export function updateDom(dom: Node, prev: Props, next: Props): void { // [!code
 
 ```ts
 // src/dom.ts
+export function createDom(type: string, props: Props): Node {
+  // ……
   setProps(dom, props); // [!code --]
   updateDom(dom, { children: [] }, props); // 前回は空、とみなして全部付ける // [!code ++]
   return dom;
@@ -497,6 +506,8 @@ Consoleには「変更: 2 件」と出ています。
 let changed: Fiber[] = []; // 追加か書き換えが要るFiber
 let deleted: Fiber[] = []; // 消すFiber（前回の木のもの） // [!code ++]
 // ……
+function makeChildFibers(fiber: Fiber): void {
+  // ……
     if (old) {
       old.alternate = null; // ここでも前々回の木を切り離す
       if (!same) deleted.push(old); // 1. 種類が違った // [!code ++]
@@ -554,6 +565,7 @@ export function removeChild(parent: Node, child: Node): void { // [!code ++]
 
 ```ts
 // src/render.ts
+function performUnitOfWork(fiber: Fiber): Fiber | null {
   prepareDom(fiber);
   makeChildFibers(fiber); // [!code --]
   reconcileChildren(fiber); // [!code ++]
@@ -624,6 +636,8 @@ function nextDomOnPage(fiber: Fiber): Node | null { // [!code ++]
 import { appendChild, createDom, propsChanged, removeChild, updateDom } from "./dom"; // [!code --]
 import { appendChild, createDom, insertBefore, propsChanged, removeChild, updateDom } from "./dom"; // [!code ++]
 // ……
+function commitRoot(root: Fiber): void {
+  // ……
     } else {
       appendChild(fiber.parent!.dom!, fiber.dom!); // 追加 // [!code --]
       insertBefore(fiber.parent!.dom!, fiber.dom!, nextDomOnPage(fiber)); // 追加 // [!code ++]
@@ -661,6 +675,8 @@ export function insertBefore(parent: Node, child: Node, before: Node | null): vo
 
 ```ts
 // src/main.ts
+const state: State = {
+  // ……
   items: Array.from({ length: 3 }, (_, i) => `項目 ${i}`), // しばらく3件にする // [!code --]
   items: Array.from({ length: 20000 }, (_, i) => `項目 ${i}`), // [!code ++]
 ```
@@ -687,6 +703,8 @@ export function insertBefore(parent: Node, child: Node, before: Node | null): vo
 
 ```ts
 // src/render.ts
+function startRender(el: MiniElement, container: Element): void {
+  // ……
   if (currentRoot) currentRoot.alternate = null; // 前々回の木は、もう要らない
   changed = []; // [!code ++]
   deleted = []; // [!code ++]

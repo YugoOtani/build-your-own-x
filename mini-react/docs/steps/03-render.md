@@ -115,6 +115,8 @@ function setProps(dom: HTMLElement, props: Props): void { // [!code ++]
 import type { MiniElement } from "./mini-react"; // [!code --]
 import type { MiniElement, Props } from "./mini-react"; // [!code ++]
 // ……
+function createDom(el: MiniElement): Node {
+  // ……
   const dom = document.createElement(el.type);
   setProps(dom, el.props); // [!code ++]
   for (const child of el.props.children) {
@@ -144,6 +146,8 @@ box.onclick; // null
 
 ```ts
 // src/render.ts
+function setProps(dom: HTMLElement, props: Props): void {
+  // ……
     if (key === "children") continue;
     (dom as any)[key] = value; // [!code --]
     if (key.startsWith("on") && typeof value === "function") { // [!code ++]
@@ -174,6 +178,8 @@ box.onclick; // null
 
 ```ts
 // src/render.ts
+function setProps(dom: HTMLElement, props: Props): void {
+  // ……
       dom.addEventListener(key.slice(2).toLowerCase(), value);
     } else { // [!code --]
     } else if (key in dom) { // [!code ++]

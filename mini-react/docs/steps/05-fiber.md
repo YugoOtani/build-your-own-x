@@ -60,11 +60,13 @@ Reactは、`createElement` のオブジェクト1つごとに、**Fiber**とい�
 
 ```ts
 // src/main.ts
+const state: State = {
+  // ……
   items: Array.from({ length: 20000 }, (_, i) => `項目 ${i}`), // [!code --]
   items: Array.from({ length: 3 }, (_, i) => `項目 ${i}`), // しばらく3件にする // [!code ++]
 ```
 
-では、`render.ts` を書き換えましょう。`render` は、いちばん上のFiberを1つ作って、ループを回すだけにします。
+では、`render.ts` を書き換えましょう。まず、Fiberの型を決めます。`type` と `props` は、`createElement` のオブジェクトから写したものです。それに、作ったDOMと、3本のつながりを足しています。
 
 ```ts
 // src/render.ts
@@ -78,9 +80,19 @@ export type Fiber = { // [!code ++]
   child: Fiber | null; // 最初の子 // [!code ++]
   sibling: Fiber | null; // 次の兄弟 // [!code ++]
 } // [!code ++]
+```
 
+次に処理するFiberは、`nextUnitOfWork` に入れておきます。`null` なら、もう残っていません。
+
+```ts
+// src/render.ts
 let nextUnitOfWork: Fiber | null = null; // 次に処理するFiber。進み具合は、これ1つ // [!code ++]
+```
 
+`render` は、いちばん上のFiberを1つ作って、ループを回すだけにします。
+
+```ts
+// src/render.ts
 // el を画面に出す。container は描画先の要素
 export function render(el: MiniElement, container: Element): void {
   container.replaceChildren(createDom(el)); // [!code --]
@@ -95,14 +107,24 @@ export function render(el: MiniElement, container: Element): void {
   }; // [!code ++]
   workLoop(); // [!code ++]
 }
+```
 
+そのループが `workLoop` です。`nextUnitOfWork` を処理しては、次のものに置き換えます。
+
+```ts
+// src/render.ts
 // 残りがなくなるまで、Fiberを1つずつ処理する // [!code ++]
 function workLoop(): void { // [!code ++]
   while (nextUnitOfWork) { // [!code ++]
     nextUnitOfWork = performUnitOfWork(nextUnitOfWork); // [!code ++]
   } // [!code ++]
 } // [!code ++]
+```
 
+`performUnitOfWork` は、Fiberを1つ処理します。子のFiberを作り、次に処理するFiberを返します。
+
+```ts
+// src/render.ts
 // Fiberを1つ処理し、次に処理するFiberを返す // [!code ++]
 function performUnitOfWork(fiber: Fiber): Fiber | null { // [!code ++]
   console.log("  ".repeat(depth(fiber)) + label(fiber)); // [!code ++]
@@ -111,27 +133,9 @@ function performUnitOfWork(fiber: Fiber): Fiber | null { // [!code ++]
 } // [!code ++]
 ```
 
-上から順に見ていきます。
+`performUnitOfWork` の中で呼んでいる関数は、まだ作っていません。2つとも、ファイルの最後に足します。
 
-1. **`Fiber`**：`type` と `props` は、`createElement` のオブジェクトから写したものです。それに、作ったDOMと、3本のつながりを足しています。
-2. **`nextUnitOfWork`**：次に処理するFiberです。`null` なら、もう残っていません。
-3. **`workLoop`**：`nextUnitOfWork` を処理しては、次のものに置き換えます。
-4. **`performUnitOfWork`**：Fiberを1つ処理します。子のFiberを作り、次に処理するFiberを返します。
-
-`ROOT` は、描画先の `<div id="root">` を表すFiberです。`render` に渡されたオブジェクトを、ただ1人の子として持ちます。`render` を呼ぶたびに、この `ROOT` から順に、全部のFiberを作り直します。
-
-::: info 補足：毎回 `ROOT` からではなく、変わったところのFiberだけを渡せばいいのでは？
-`+1` で変わるのは数字1つなのに、`ROOT` から全部を作り直すのは、無駄に見えます。変わったところのFiberを `render` に渡して、その下だけを作り直せば、速くなりそうです。
-
-それも大事な工夫で、本物のReactは行っています。ただ、解いている問題が違います。
-
-1. **どこを更新するか**：全部か、変わったところだけか
-2. **一気にやるか、区切るか**：終わるまで止まらないか、途中で譲るか
-
-更新する場所を絞っても、その中が2万件なら、やはり固まります。ここで作っているのは2のほうです。
-:::
-
-`performUnitOfWork` の中で呼んでいる関数は、まだ作っていません。まず、子のFiberを作ってつなぐ `makeChildFibers` と、次に処理するFiberを選ぶ `nextFiber` を、ファイルの最後に足します。
+まず、子のFiberを作ってつなぐ `makeChildFibers` です。`props.children` を前から順に見て、1つずつFiberを作ります。親からつなぐのは最初の子だけで、2番目からは、1つ前の子の `sibling` につなぎます。`prev` は、その「1つ前の子」です。
 
 ```ts
 // src/render.ts
@@ -156,7 +160,12 @@ function makeChildFibers(fiber: Fiber): void { // [!code ++]
     prev = newFiber; // [!code ++]
   } // [!code ++]
 } // [!code ++]
+```
 
+続いて、次に処理するFiberを選ぶ `nextFiber` です。子がいれば子、いなければ兄弟を返します。兄弟もいなければ、兄弟のいるところまで親をさかのぼります。`ROOT` まで戻っても見つからなければ `null` を返し、`workLoop` が終わります。
+
+```ts
+// src/render.ts
 // 子 → 兄弟 → 親の兄弟 → 親の親の兄弟 → … // [!code ++]
 function nextFiber(fiber: Fiber): Fiber | null { // [!code ++]
   if (fiber.child) return fiber.child; // [!code ++]
@@ -168,9 +177,6 @@ function nextFiber(fiber: Fiber): Fiber | null { // [!code ++]
   return null;  // ROOT まで戻った // [!code ++]
 } // [!code ++]
 ```
-
-1. **`makeChildFibers`**：`props.children` を前から順に見て、1つずつFiberを作ります。親からつなぐのは最初の子だけで、2番目からは、1つ前の子の `sibling` につなぎます。`prev` は、その「1つ前の子」です。
-2. **`nextFiber`**：子がいれば子、いなければ兄弟を返します。兄弟もいなければ、兄弟のいるところまで親をさかのぼります。`ROOT` まで戻っても見つからなければ `null` を返し、`workLoop` が終わります。
 
 ::: info 補足：`makeChildFibers` の `for` で、子孫が全部Fiberになるの？
 `makeChildFibers` は、次のように `props.children` を全部回しています。
@@ -344,6 +350,8 @@ import { render } from "./render"; // [!code --]
 import { startRender, step } from "./render"; // [!code ++]
 (window as any).step = step; // 実験用 // [!code ++]
 // ……
+function update() {
+  // ……
   render(pageView(state, actions), root); // [!code --]
   startRender(pageView(state, actions), root); // [!code ++]
 ```
@@ -376,9 +384,13 @@ import { startRender, step } from "./render"; // [!code --]
 (window as any).step = step; // 実験用 // [!code --]
 import { render } from "./render"; // [!code ++]
 // ……
+function update() {
+  // ……
   startRender(pageView(state, actions), root); // [!code --]
   render(pageView(state, actions), root); // [!code ++]
 // ……
+const state: State = {
+  // ……
   items: Array.from({ length: 3 }, (_, i) => `項目 ${i}`), // しばらく3件にする // [!code --]
   items: Array.from({ length: 20000 }, (_, i) => `項目 ${i}`), // [!code ++]
 ```

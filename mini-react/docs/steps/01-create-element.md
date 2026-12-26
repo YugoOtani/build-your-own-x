@@ -177,6 +177,9 @@ function createTextElement(text: string | number): MiniElement { // [!code ++]
 
 ```ts
 // src/mini-react.ts
+export function createElement(
+  // ……
+): MiniElement {
   return {
     type,
     props: {
@@ -237,6 +240,10 @@ sh gen.sh && npx tsx -e 'import { app } from "./ui/App.mx.ts"; console.log(JSON.
 
 ```ts
 // src/mini-react.ts
+export function createElement(
+  // ……
+): MiniElement {
+  // ……
       children: children.map((child) => // [!code --]
       children: children.flat().map((child) => // [!code ++]
         typeof child === "object" ? child : createTextElement(child)

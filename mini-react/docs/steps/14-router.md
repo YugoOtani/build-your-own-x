@@ -140,6 +140,8 @@ export function renderPage(path: string): { status: number; html: string; json: 
 
 ```ts
 // server.ts
+async function sendPage(url: string, res: ServerResponse): Promise<void> {
+  // ……
   const { html, json } = renderPage(); // [!code --]
   const { pathname } = new URL(url, "http://localhost");  // "/about?x=1" → "/about" // [!code ++]
   const { status, html, json } = renderPage(pathname); // [!code ++]
@@ -212,7 +214,7 @@ import { findRoute, Link, type Route } from "../src/router"; // [!code ++]
 使うのは、`Header` の中です。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Header の中 -->
       <a href="/">トップ</a> <a href="/about">このサイトについて</a> <!-- [!code --] -->
       <Link to="/">トップ</Link> <Link to="/about">このサイトについて</Link> <!-- [!code ++] -->
 ```
@@ -281,6 +283,7 @@ export function usePath(initial: string): string { // [!code ++]
 import { findRoute, Link, type Route } from "../src/router"; // [!code --]
 import { findRoute, Link, usePath, type Route } from "../src/router"; // [!code ++]
 // ……
+export function Page({ path, renderedAt }: { path: string; renderedAt: string }) {
   const Current = findRoute(routes, path)?.page ?? NotFound; // [!code --]
   const current = usePath(path); // [!code ++]
   const Current = findRoute(routes, current)?.page ?? NotFound; // [!code ++]
@@ -304,6 +307,7 @@ import { findRoute, Link, usePath, type Route } from "../src/router"; // [!code 
 
 ```ts
 // src/router.ts
+export function Link({ to, children }: { to: string; children: MiniElement[] }): MiniElement {
   const onClick = (e: MouseEvent) => {
     if (!isPlainClick(e)) return;  // 新しいタブで開くなどは、ブラウザに任せる // [!code ++]
     e.preventDefault();  // ブラウザによるページの移動を止める
@@ -407,6 +411,8 @@ export const routes: Route[] = [
   { pattern: "/items/:id", page: ItemPage }, // [!code ++]
 ];
 // ……
+export function Page({ path, renderedAt }: { path: string; renderedAt: string }) {
+  // ……
   const Current = findRoute(routes, current)?.page ?? NotFound; // [!code --]
   const { page: Current, params } = findRoute(routes, current) ?? { page: NotFound, params: {} }; // [!code ++]
 ```
@@ -414,7 +420,7 @@ export const routes: Route[] = [
 `Header` には、項目1へのリンクを足します。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Header の中 -->
       <Link to="/">トップ</Link> <Link to="/about">このサイトについて</Link> <!-- [!code --] -->
       <Link to="/">トップ</Link> <Link to="/about">このサイトについて</Link> <Link to="/items/1">項目 1</Link> <!-- [!code ++] -->
 ```
@@ -422,7 +428,7 @@ export const routes: Route[] = [
 取り出した値は、`params` として、ページに渡します。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Page の中 -->
       <Current renderedAt={renderedAt} /> <!-- [!code --] -->
       <Current params={params} renderedAt={renderedAt} /> <!-- [!code ++] -->
 ```
@@ -442,7 +448,7 @@ export const routes: Route[] = [
 ステップ11で作った `key` が、ここで役に立ちます。`key` にURLを渡して、ページごとに別のコンポーネントだと教えます。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Page の中 -->
       <Current params={params} renderedAt={renderedAt} /> <!-- [!code --] -->
       <Current key={current} params={params} renderedAt={renderedAt} /> <!-- [!code ++] -->
 ```

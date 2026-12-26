@@ -38,7 +38,7 @@ export function Page({ state, actions }: { state: State; actions: Actions }) {
 これを、`Page` の中に置きます。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Page の中 -->
       <Count count={state.count} big={state.big} />
       <Counter /> <!-- [!code ++] -->
 ```
@@ -66,19 +66,41 @@ export function Page({ state, actions }: { state: State; actions: Actions }) {
 
 そこで、「今、どのFiberの関数を呼んでいるか」を、ライブラリの側がグローバル変数で持っておきます。名前は `currentFiber` です。`render.ts` が、コンポーネントの関数を呼ぶ直前に、そのFiberを入れます。`useState` が呼ばれるのは、その関数が動いている間なので、`currentFiber` を見れば、どのFiberの箱を使えばよいかが分かります。
 
+まず、Fiberに箱を持たせます。項目の名前は `hook` です。
+
 ```ts
 // src/render.ts
+export type Fiber = {
+  // ……
   alternate: Fiber | null; // 前回の画面で、同じ場所にいたFiber。なければ null
   hook: Hook | null; // コンポーネントの状態。なければ null // [!code ++]
 }
 
 // 状態を入れる箱。前回のFiberから引き継ぐ // [!code ++]
 export type Hook = { state: any }; // [!code ++]
-// ……
+```
+
+Fiberを作っているのは、`startRender` と `reconcileChildren` です。どちらも、最初は `null` にしておきます。
+
+```ts
+// src/render.ts
+function startRender(el: MiniElement, container: Element): void {
+  // ……
     alternate: currentRoot,
     hook: null, // [!code ++]
   };
 // ……
+function reconcileChildren(fiber: Fiber): void {
+  // ……
+      alternate: same ? old : null,
+      hook: null, // [!code ++]
+    };
+```
+
+コンポーネントの関数を呼ぶのは `childElements` なので、その直前で `currentFiber` に入れます。
+
+```ts
+// src/render.ts
 let currentFiber: Fiber | null = null; // 今、関数を呼んでいるFiber // [!code ++]
 
 // 子の要素の一覧。関数なら、ここで呼ぶ
@@ -90,7 +112,12 @@ function childElements(fiber: Fiber): MiniElement[] {
   } // [!code ++]
   return fiber.props.children;
 }
+```
 
+`useState` は、`childElements` のすぐ下に作ります。`currentFiber` の前回の箱を引き継ぎ、なければ新しく作ります。返すのは、箱の中の値と、それを変える `setState` です。値をFiberに直接書かず、箱に入れているのは、Fiberが毎回作り直されるからです。前の描画で作った `setState` が呼ばれても、同じ箱に書けば、次のFiberから読めます。
+
+```ts
+// src/render.ts
 // 今の値と、値を変えて描画し直す関数を返す // [!code ++]
 export function useState<T>(initial: T): [T, (next: T) => void] { // [!code ++]
   const fiber = currentFiber!; // [!code ++]
@@ -102,21 +129,18 @@ export function useState<T>(initial: T): [T, (next: T) => void] { // [!code ++]
   }; // [!code ++]
   return [hook.state, setState]; // [!code ++]
 } // [!code ++]
+```
 
+`setState` が呼んでいる `rerender` は、その下に作ります。前回と同じ要素で、もう一度 `render` を呼びます。`wipRoot` を先に見るのは、描画の途中なら、そちらのほうが新しいからです。
+
+```ts
+// src/render.ts
 // 今と同じ要素で、ROOT から描画し直す // [!code ++]
 function rerender(): void { // [!code ++]
   const root = (wipRoot ?? currentRoot)!; // [!code ++]
   render(root.props.children[0], root.dom as Element); // [!code ++]
 } // [!code ++]
-// ……
-      alternate: same ? old : null,
-      hook: null, // [!code ++]
-    };
 ```
-
-1. **`currentFiber`**：今、関数を呼んでいるFiberです。コンポーネントの関数を呼ぶのは `childElements` なので、その直前で入れています。
-2. **`useState`**：`currentFiber` の前回の箱を引き継ぎ、なければ新しく作ります。返すのは、箱の中の値と、それを変える `setState` です。値をFiberに直接書かず、箱に入れているのは、Fiberが毎回作り直されるからです。前の描画で作った `setState` が呼ばれても、同じ箱に書けば、次のFiberから読めます。
-3. **`rerender`**：前回と同じ要素で、もう一度 `render` を呼びます。`wipRoot` を先に見るのは、描画の途中なら、そちらのほうが新しいからです。
 
 `rerender` が渡す要素は、前回とまったく同じ `<Page … />` です。それでも画面が変わるのは、`Counter` が呼ばれたときに、箱の中身が変わっているからです。
 
@@ -127,6 +151,7 @@ function rerender(): void { // [!code ++]
 import * as MiniReact from "../src/mini-react";
 import { useState } from "../src/render"; // あとで場所を変える // [!code ++]
 // ……
+function Counter() {
   let n = 0; // [!code --]
   return jsx{ <button onClick={() => { n = n + 1; console.log(n); }}>カウンター: {n}</button> }; // [!code --]
   const [n, setN] = useState(0); // [!code ++]
@@ -153,6 +178,7 @@ import { useState } from "../src/render"; // あとで場所を変える // [!co
 
 ```ts
 // ui/Page.mx
+function Counter() {
   const [n, setN] = useState(0);
   return jsx{ <button onClick={() => setN(n + 1)}>カウンター: {n}</button> }; // [!code --]
   const [step, setStep] = useState(10); // [!code ++]
@@ -179,10 +205,14 @@ import { useState } from "../src/render"; // あとで場所を変える // [!co
 
 ```ts
 // src/render.ts
+export type Fiber = {
+  // ……
   hook: Hook | null; // コンポーネントの状態。なければ null // [!code --]
   hooks: Hook[]; // コンポーネントの状態。useState を呼んだ順に並ぶ // [!code ++]
 }
 // ……
+function startRender(el: MiniElement, container: Element): void {
+  // ……
     hook: null, // [!code --]
     hooks: [], // [!code ++]
   };
@@ -190,9 +220,12 @@ import { useState } from "../src/render"; // あとで場所を変える // [!co
 let currentFiber: Fiber | null = null; // 今、関数を呼んでいるFiber
 let hookIndex = 0; // その中で、次の useState が何番目か // [!code ++]
 // ……
+function childElements(fiber: Fiber): MiniElement[] {
+  if (typeof fiber.type === "function") {
     currentFiber = fiber;
     hookIndex = 0; // [!code ++]
 // ……
+export function useState<T>(initial: T): [T, (next: T) => void] {
   const fiber = currentFiber!; // [!code --]
   const hook: Hook = fiber.alternate?.hook ?? { state: initial }; // 前回の箱。なければ作る // [!code --]
   fiber.hook = hook; // [!code --]
@@ -201,6 +234,8 @@ let hookIndex = 0; // その中で、次の useState が何番目か // [!code +
   if (i === hooks.length) hooks.push({ state: initial }); // 初めて呼ばれたときだけ作る // [!code ++]
   const hook = hooks[i]; // [!code ++]
 // ……
+function reconcileChildren(fiber: Fiber): void {
+  // ……
       hook: null, // [!code --]
       hooks: same ? old!.hooks : [], // [!code ++]
     };
@@ -371,7 +406,7 @@ render(createElement(Page, null), root);
 `setState` には、まだ足りないところがあります。それを見るために、1回で3増えるボタンを足してみます。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Count の中 -->
       <button onClick={() => setCount(count + 1)}>+1</button>
       <button onClick={() => { setCount(count + 1); setCount(count + 1); setCount(count + 1); }}>+3</button> <!-- [!code ++] -->
 ```
@@ -410,7 +445,7 @@ setCount((c) => c + 1); // c には、箱の今の値が入る
 // 今の値と、値を変えて描画し直す関数を返す
 export function useState<T>(initial: T): [T, (next: T) => void] { // [!code --]
 export function useState<T>(initial: T): [T, SetState<T>] { // [!code ++]
-// ……
+  // ……
   const setState = (next: T) => { // [!code --]
     hook.state = next; // [!code --]
   const setState: SetState<T> = (next) => { // [!code ++]
@@ -429,7 +464,7 @@ export type SetState<T> = (next: T | ((prev: T) => T)) => void; // [!code ++]
 画面のほうも、前の値から次の値を作るところを、関数に変えます。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Count の中 -->
       <button onClick={() => setCount(count + 1)}>+1</button> <!-- [!code --] -->
       <button onClick={() => { setCount(count + 1); setCount(count + 1); setCount(count + 1); }}>+3</button> <!-- [!code --] -->
       <button onClick={() => setBig(!big)}>大きさ</button> <!-- [!code --] -->
@@ -441,7 +476,7 @@ export type SetState<T> = (next: T | ((prev: T) => T)) => void; // [!code ++]
 「1件消す」も、同じように変えます。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の ItemList の中 -->
       <button onClick={() => setItems(items.slice(0, -1))}>1件消す</button> <!-- [!code --] -->
       <button onClick={() => setItems((xs) => xs.slice(0, -1))}>1件消す</button> <!-- [!code ++] -->
 ```
@@ -545,6 +580,8 @@ TypeError: Cannot read properties of null (reading 'hooks')
 
 そこで、`useState` を**入口**と**中身**に分けます。入口は `mini-react.ts` に置き、中身は、コンポーネントを呼ぶ側が差し込みます。差し込みながらコンポーネントを呼ぶ関数が、`callComponent` です。
 
+まず、型を用意します。`SetState` は、`render.ts` から引っ越してきます。
+
 ```ts
 // src/mini-react.ts
 export type Component = (props: any) => MiniElement;
@@ -552,7 +589,12 @@ export type Component = (props: any) => MiniElement;
 // 次の値か、「今の値を受け取って次の値を返す関数」を渡す // [!code ++]
 export type SetState<T> = (next: T | ((prev: T) => T)) => void; // [!code ++]
 export type UseState = <T>(initial: T) => [T, SetState<T>]; // [!code ++]
+```
 
+入口の `useState` は、コンポーネントが呼ぶ関数です。自分では何もせず、`useStateImpl` に入っている中身を呼びます。
+
+```ts
+// src/mini-react.ts
 // 今使う useState の中身。描画する側が、関数を呼ぶ間だけ入れる // [!code ++]
 let useStateImpl: UseState | null = null; // [!code ++]
 
@@ -560,7 +602,12 @@ export function useState<T>(initial: T): [T, SetState<T>] { // [!code ++]
   if (!useStateImpl) throw new Error("useState は、関数コンポーネントの中でだけ呼べます"); // [!code ++]
   return useStateImpl(initial); // [!code ++]
 } // [!code ++]
+```
 
+`callComponent` は、コンポーネントを呼ぶ前に中身を入れ、呼び終わったら `null` に戻します。だから、コンポーネントの外で `useState` を呼ぶとエラーになります。`finally` に書いているのは、コンポーネントが途中でエラーを投げたときにも、必ず戻すためです。
+
+```ts
+// src/mini-react.ts
 // コンポーネントを呼ぶ。その間だけ、useState の中身を impl にする // [!code ++]
 export function callComponent(component: Component, props: Props, impl: UseState): MiniElement { // [!code ++]
   useStateImpl = impl; // [!code ++]
@@ -572,9 +619,6 @@ export function callComponent(component: Component, props: Props, impl: UseState
 } // [!code ++]
 ```
 
-1. **`useState`**：コンポーネントが呼ぶ入口です。自分では何もせず、`useStateImpl` に入っている中身を呼びます。
-2. **`callComponent`**：コンポーネントを呼ぶ前に中身を入れ、呼び終わったら `null` に戻します。だから、コンポーネントの外で `useState` を呼ぶとエラーになります。`finally` に書いているのは、コンポーネントが途中でエラーを投げたときにも、必ず戻すためです。
-
 `render.ts` の `useState` は、名前を `useFiberState` に変えて、差し込む側に回ります。
 
 ```ts
@@ -582,6 +626,8 @@ export function callComponent(component: Component, props: Props, impl: UseState
 import type { Component, MiniElement, Props } from "./mini-react"; // [!code --]
 import { callComponent, type Component, type MiniElement, type Props, type SetState } from "./mini-react"; // [!code ++]
 // ……
+function childElements(fiber: Fiber): MiniElement[] {
+  // ……
     return [fiber.type(fiber.props)]; // [!code --]
     return [callComponent(fiber.type, fiber.props, useFiberState)]; // [!code ++]
 // ……
@@ -601,6 +647,8 @@ export type SetState<T> = (next: T | ((prev: T) => T)) => void; // [!code --]
 import type { MiniElement, Props } from "./mini-react"; // [!code --]
 import { callComponent, type MiniElement, type Props, type SetState } from "./mini-react"; // [!code ++]
 // ……
+export function renderToString(el: MiniElement): string {
+  // ……
     return renderToString(el.type(el.props)); // [!code --]
     return renderToString(callComponent(el.type, el.props, useInitialState)); // [!code ++]
   }

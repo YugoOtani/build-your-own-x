@@ -119,6 +119,8 @@ export function startRender(el: MiniElement, container: Element): void {
 
 ```ts
 // src/render.ts
+function workLoop(): void {
+  // ……
   if (nextUnitOfWork) {
     console.log(`中断: 次は ${label(nextUnitOfWork)}`); // [!code --]
     scheduleWork(); // [!code ++]
@@ -219,6 +221,7 @@ channel.port1.onmessage = () => {
 
 ```ts
 // src/render.ts
+export function render(el: MiniElement, container: Element): void {
   startRender(el, container);
   workLoop(); // [!code --]
   scheduleWork(); // [!code ++]

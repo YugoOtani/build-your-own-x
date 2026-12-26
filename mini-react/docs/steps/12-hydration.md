@@ -181,11 +181,15 @@ export function matchesDom(dom: Node, type: string): boolean { // [!code ++]
 import { appendChild, clearContent, createDom, insertBefore, propsChanged, removeChild, updateDom } from "./dom"; // [!code --]
 import { appendChild, clearContent, createDom, firstChildDom, insertBefore, matchesDom, nextDom, propsChanged, removeChild, updateDom } from "./dom"; // [!code ++]
 // ……
+export type Fiber = {
+  // ……
   moved: boolean; // 前回もいたが、DOMを動かす必要があるか
   adopted: boolean; // 今回、サーバーのDOMを拾ったか // [!code ++]
   rest: Node | null; // 自分のDOMの子のうち、まだ拾われていない最初のもの // [!code ++]
 }
 // ……
+function createFiber({ el, old, moved }: NewChild, index: number, parent: Fiber): Fiber {
+  // ……
     hooks: old ? old.hooks : [],
     adopted: false, // [!code ++]
     rest: null, // [!code ++]
@@ -219,6 +223,8 @@ export function hydrate(el: MiniElement, container: Element): void { // [!code +
 
 ```ts
 // src/render.ts
+function startRender(el: MiniElement, container: Element): void {
+  // ……
     moved: false,
     adopted: false, // [!code ++]
     rest: hydrating ? firstChildDom(container) : null, // [!code ++]
@@ -233,6 +239,7 @@ export function hydrate(el: MiniElement, container: Element): void { // [!code +
 
 ```ts
 // src/render.ts
+function performUnitOfWork(fiber: Fiber): Fiber | null {
   prepareDom(fiber); // [!code --]
   if (hydrating) hydrateDom(fiber); // [!code ++]
   else prepareDom(fiber); // [!code ++]
@@ -290,6 +297,8 @@ DOMを読んでいるだけで、書き換えてはいません。「計算中�
 
 ```ts
 // src/render.ts
+function prepareDom(fiber: Fiber): void {
+  // ……
   if (isNew(parent)) { // [!code --]
   if (isOffscreen(parent)) { // [!code ++]
 // ……
@@ -299,6 +308,7 @@ function isNew(fiber: Fiber): boolean { // [!code --]
 function isOffscreen(fiber: Fiber): boolean { // [!code ++]
   return fiber.type !== "ROOT" && fiber.alternate === null && !fiber.adopted; // [!code ++]
 // ……
+function isPlaced(fiber: Fiber): boolean {
   return !isNew(fiber) && !fiber.moved; // [!code --]
   return !isOffscreen(fiber) && !fiber.moved; // [!code ++]
 ```
@@ -307,9 +317,11 @@ function isOffscreen(fiber: Fiber): boolean { // [!code ++]
 
 ```ts
 // src/render.ts
+function commitRoot(root: Fiber): void {
+  // ……
   if (!currentRoot) clearContent(root.dom!); // 最初の描画。もとの中身を捨てる // [!code --]
   if (!currentRoot && !hydrating) clearContent(root.dom!); // 最初の描画。もとの中身を捨てる // [!code ++]
-// ……
+  // ……
   deleted = [];
   adopted = []; // [!code ++]
   hydrating = false; // 次からは、普通の描画 // [!code ++]
@@ -357,6 +369,8 @@ HTMLには、画面に出ないものがあります。コメントです。間�
 
 ```ts
 // src/render-to-string.ts
+export function renderToString(el: MiniElement): string {
+  // ……
   const children = el.props.children.map(renderToString).join(""); // [!code --]
   const children = renderChildren(el.props.children); // [!code ++]
   return `<${el.type}${renderAttrs(el.props)}>${children}</${el.type}>`;
@@ -378,10 +392,12 @@ function renderChildren(children: MiniElement[]): string { // [!code ++]
 
 ```ts
 // src/dom.ts
+export function firstChildDom(parent: Node): Node | null {
   return parent.firstChild; // [!code --]
   return skipComments(parent.firstChild); // [!code ++]
 }
 // ……
+export function nextDom(dom: Node): Node | null {
   return dom.nextSibling; // [!code --]
   return skipComments(dom.nextSibling); // [!code ++]
 }
@@ -424,6 +440,8 @@ export function attachEvents(dom: Node, props: Props): void { // [!code ++]
 import { appendChild, clearContent, createDom, firstChildDom, insertBefore, matchesDom, nextDom, propsChanged, removeChild, updateDom } from "./dom"; // [!code --]
 import { appendChild, attachEvents, clearContent, createDom, firstChildDom, insertBefore, matchesDom, nextDom, propsChanged, removeChild, updateDom } from "./dom"; // [!code ++]
 // ……
+function commitRoot(root: Fiber): void {
+  // ……
   if (!currentRoot && !hydrating) clearContent(root.dom!); // 最初の描画。もとの中身を捨てる
   for (const fiber of adopted) attachEvents(fiber.dom!, fiber.props); // [!code ++]
 ```
@@ -467,7 +485,7 @@ export function Page() {
 これを、`Page` の中に置きます。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Page の中 -->
       <ItemList length={3} />
       <Where /> <!-- [!code ++] -->
 ```
@@ -503,6 +521,8 @@ export function matchesDom(dom: Node, type: string, props: Props): boolean { // 
 let adopted: Fiber[] = []; // サーバーのDOMを拾ったFiber
 let hydrationMismatch: Fiber | null = null; // サーバーのDOMと食い違った、最初のFiber // [!code ++]
 // ……
+function startRender(el: MiniElement, container: Element): void {
+  // ……
   adopted = [];
   hydrationMismatch = null; // [!code ++]
   nextUnitOfWork = wipRoot;
@@ -535,6 +555,8 @@ function isEmptyText(fiber: Fiber): boolean { // [!code ++]
 
 ```ts
 // src/render.ts
+function workLoop(): void {
+  // ……
     commitRoot(wipRoot);
     wipRoot = null;
   }
@@ -550,6 +572,7 @@ function findMismatch(root: Fiber): Fiber | null { // [!code ++]
 
 ```ts
 // src/render.ts
+function findMismatch(root: Fiber): Fiber | null {
   return hydrationMismatch ?? [root, ...adopted].find((f) => f.rest) ?? null;
 }
 
@@ -566,6 +589,8 @@ function giveUpHydration(): void { // [!code ++]
 
 ```ts
 // src/render.ts
+function workLoop(): void {
+  // ……
     scheduleWork();
   } else if (wipRoot && hydrating && findMismatch(wipRoot)) { // [!code ++]
     giveUpHydration(); // [!code ++]
@@ -637,6 +662,8 @@ export function renderPage(): { html: string; json: string } { // [!code ++]
 
 ```ts
 // server.ts
+async function sendPage(url: string, res: ServerResponse): Promise<void> {
+  // ……
   res.end(template.replace("<!--ssr-->", () => renderPage())); // [!code --]
   const { html, json } = renderPage(); // [!code ++]
   res.end(template.replace("<!--ssr-->", () => html).replace("<!--props-->", () => json)); // [!code ++]
@@ -676,7 +703,7 @@ export function Page({ renderedAt }: { renderedAt: string }) { // [!code ++]
 `Page` では、受け取った時刻を、いちばん上に出します。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Page の中 -->
     <div>
       <p>作った時刻: {renderedAt}</p> <!-- [!code ++] -->
 ```
@@ -684,7 +711,7 @@ export function Page({ renderedAt }: { renderedAt: string }) { // [!code ++]
 置いてあった `<Where />` も消します。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の Page の中 -->
       <ItemList length={3} />
       <Where /> <!-- [!code --] -->
 ```

@@ -174,6 +174,8 @@ export type Actions = {
 
 ```ts
 // ui/Page.mx
+export function pageView(state: State, actions: Actions) {
+  // ……
       <button onClick={actions.increment}>+1</button>
       <p> // [!code ++]
         <input // [!code ++]
@@ -192,6 +194,8 @@ const state: State = {
   text: "", // [!code ++]
 };
 // ……
+const actions: Actions = {
+  increment() {
     state.count++;
     update();
   },
@@ -237,7 +241,7 @@ export type State = { count: number; text: string; items: string[] }; // [!code 
 画面には、その一覧を出します。
 
 ```html
-<!-- ui/Page.mx -->
+<!-- ui/Page.mx の pageView の中 -->
       <p>こんにちは、{state.text}</p>
       <ul> <!-- [!code ++] -->
         {state.items.map((x) => jsx{ <li>{x}</li> })} <!-- [!code ++] -->
@@ -254,6 +258,8 @@ function update() {
   console.log(`render: ${(performance.now() - start).toFixed(1)} ms`); // [!code ++]
 }
 // ……
+const state: State = {
+  // ……
   text: "",
   items: Array.from({ length: 20000 }, (_, i) => `項目 ${i}`), // [!code ++]
 };

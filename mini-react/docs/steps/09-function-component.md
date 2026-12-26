@@ -84,9 +84,13 @@ import { Page, type Actions, type State } from "../ui/Page.mx"; // [!code ++]
 import { createElement } from "./mini-react"; // [!code ++]
 import { render } from "./render";
 // ……
+function update() {
+  // ……
   render(pageView(state, actions), root); // [!code --]
   render(createElement(Page, { state, actions }), root); // [!code ++]
 // ……
+const state: State = {
+  // ……
   items: Array.from({ length: 20000 }, (_, i) => `項目 ${i}`), // [!code --]
   items: Array.from({ length: 3 }, (_, i) => `項目 ${i}`), // [!code ++]
 ```
@@ -181,12 +185,16 @@ function domParent(fiber: Fiber): Fiber { // [!code ++]
 
 ```ts
 // src/render.ts
+function commitRoot(root: Fiber): void {
+  // ……
     removeChild(fiber.parent!.dom!, fiber.dom!); // [!code --]
     removeChild(domParent(fiber).dom!, fiber.dom!); // [!code ++]
-// ……
+  // ……
       insertBefore(fiber.parent!.dom!, fiber.dom!, nextDomOnPage(fiber)); // 追加 // [!code --]
       insertBefore(domParent(fiber).dom!, fiber.dom!, nextDomOnPage(fiber)); // 追加 // [!code ++]
 // ……
+function prepareDom(fiber: Fiber): void {
+  // ……
   fiber.dom = createDom(fiber.type, fiber.props);
   if (isNew(fiber.parent!)) { // [!code --]
     appendChild(fiber.parent!.dom!, fiber.dom); // 親は画面の外 // [!code --]
@@ -306,9 +314,11 @@ function domChild(fiber: Fiber): Fiber { // [!code ++]
 
 ```ts
 // src/render.ts
+function reconcileChildren(fiber: Fiber): void {
+  // ……
       if (!same) deleted.push(old); // 1. 種類が違った // [!code --]
       if (!same) deleted.push(domChild(old)); // 1. 種類が違った // [!code ++]
-// ……
+  // ……
   for (; old; old = old.sibling) deleted.push(old); // 2. 余った // [!code --]
   for (; old; old = old.sibling) deleted.push(domChild(old)); // 2. 余った // [!code ++]
 ```
