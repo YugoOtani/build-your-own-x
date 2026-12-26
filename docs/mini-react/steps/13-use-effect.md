@@ -738,16 +738,16 @@ function reconcileChildren(parent: Fiber): void {
   for (const o of olds) if (!o.used) deleted.push(o.fiber); // [!code ++]
 ```
 
-次に、後始末を行うタイミングを決めます。後始末の中でも `setState` が呼ばれるかもしれないので、`useEffect` の処理と同じく、次の回まで待ちます。`pendingEffects` と同じように、消えたFiberを `pendingDeleted` に移しておきます。
+次に、後始末を行うタイミングを決めます。後始末の中でも `setState` が呼ばれるかもしれないので、`useEffect` の処理と同じく、次の回まで待ちます。`pendingEffects` と同じように、`commitRoot` で、消えたFiberを `pendingDeleted` に移しておきます。
 
 ```ts
 // src/render.ts
 let pendingEffects: EffectCall[] = []; // 画面に出し終わって、次の回で動かす処理
 let pendingDeleted: Fiber[] = []; // 画面から消えたので、後始末をするFiber // [!code ++]
 // ……
-function startRender(el: MiniElement, container: Element): void {
+function commitRoot(root: Fiber): void {
   // ……
-  pendingDeleted = deleted; // 次の行で空にする前に、移しておく // [!code ++]
+  pendingDeleted = deleted; // 空にする前に、移しておく // [!code ++]
   changed = [];
   deleted = [];
 ```

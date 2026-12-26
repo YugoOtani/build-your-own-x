@@ -91,7 +91,6 @@ function startRender(el: MiniElement, container: Element): void {
     rest: hydrating ? firstChildDom(container) : null,
   };
   if (currentRoot) currentRoot.alternate = null; // 前々回の木は、もう要らない
-  pendingDeleted = deleted; // 次の行で空にする前に、移しておく
   changed = [];
   deleted = [];
   effects = [];
@@ -153,6 +152,7 @@ function commitRoot(root: Fiber): void {
       insertBefore(domParent(fiber).dom!, fiber.dom!, nextPlacedDomOnPage(fiber)); // 追加か移動
     }
   }
+  pendingDeleted = deleted; // 空にする前に、移しておく
   changed = [];
   deleted = [];
   adopted = [];
