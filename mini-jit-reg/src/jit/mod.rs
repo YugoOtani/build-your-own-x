@@ -55,6 +55,12 @@ fn translate_instr(asm: &mut Assembler, pc: usize, instr: Instr) {
                 store(dst, Rax),            // dst = rax
             ]);
         }
+        Instr::LoadConst { dst, value } => {
+            asm.emit(&[mov_u64(Rax, value.bits()), store(dst, Rax)]);
+        }
+        Instr::Move { dst, src } => {
+            asm.emit(&[load(Rax, src), store(dst, Rax)]);
+        }
         Instr::Add { dst, a, b } => {
             asm.emit(&[
                 exit_unless_int(a, pc),
@@ -93,7 +99,16 @@ fn translate_instr(asm: &mut Assembler, pc: usize, instr: Instr) {
             asm.link_jump(target as usize);
         }
         // ここから先は VM に任せる
-        Instr::Call { .. } | Instr::Return { .. } => asm.emit(&[return_to_vm(pc)]),
+        Instr::Sub { .. }
+        | Instr::Mul { .. }
+        | Instr::Div { .. }
+        | Instr::Mod { .. }
+        | Instr::Eq { .. }
+        | Instr::Lt { .. }
+        | Instr::Not { .. }
+        | Instr::Call { .. }
+        | Instr::Return { .. }
+        | Instr::Print { .. } => asm.emit(&[return_to_vm(pc)]),
     }
 }
 

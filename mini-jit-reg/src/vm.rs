@@ -11,6 +11,7 @@ const MAX_FRAMES: usize = 10_000;
 pub enum VmError {
     TypeMismatch,
     IntOverflow,
+    DivideByZero,
     StackOverflow, // レジスタの個数が足りない
 }
 
@@ -66,13 +67,43 @@ impl Vm {
                 Instr::LoadInt { dst, value } => {
                     self.write(dst, int(value as i64)?);
                 }
+                Instr::LoadConst { dst, value } => self.write(dst, value),
+                Instr::Move { dst, src } => self.write(dst, self.read(src)),
                 Instr::Add { dst, a, b } => {
                     let sum = add(self.read(a), self.read(b))?;
                     self.write(dst, sum);
                 }
+                Instr::Sub { dst, a, b } => {
+                    let result = sub(self.read(a), self.read(b))?;
+                    self.write(dst, result);
+                }
+                Instr::Mul { dst, a, b } => {
+                    let result = mul(self.read(a), self.read(b))?;
+                    self.write(dst, result);
+                }
+                Instr::Div { dst, a, b } => {
+                    let result = div(self.read(a), self.read(b))?;
+                    self.write(dst, result);
+                }
+                Instr::Mod { dst, a, b } => {
+                    let result = modulo(self.read(a), self.read(b))?;
+                    self.write(dst, result);
+                }
+                Instr::Eq { dst, a, b } => {
+                    let result = self.read(a) == self.read(b);
+                    self.write(dst, Value::from_bool(result));
+                }
+                Instr::Lt { dst, a, b } => {
+                    let result = lt(self.read(a), self.read(b))?;
+                    self.write(dst, result);
+                }
                 Instr::Le { dst, a, b } => {
                     let result = le(self.read(a), self.read(b))?;
                     self.write(dst, result);
+                }
+                Instr::Not { dst, src } => {
+                    let value = expect_bool(self.read(src))?;
+                    self.write(dst, Value::from_bool(!value));
                 }
                 Instr::JumpIfFalse { cond, target } => {
                     let holds = expect_bool(self.read(cond))?;
@@ -95,6 +126,7 @@ impl Vm {
                     }
                     self.registers[finished.return_to] = result;
                 }
+                Instr::Print { src } => println!("{:?}", self.read(src)),
             }
         }
     }
@@ -143,6 +175,30 @@ fn le(a: Value, b: Value) -> Result<Value, VmError> {
     Ok(Value::from_bool(expect_int(a)? <= expect_int(b)?))
 }
 
+fn lt(a: Value, b: Value) -> Result<Value, VmError> {
+    Ok(Value::from_bool(expect_int(a)? < expect_int(b)?))
+}
+
+fn sub(a: Value, b: Value) -> Result<Value, VmError> {
+    int(expect_int(a)? - expect_int(b)?)
+}
+
+// 掛け算は i64 からもはみ出すことがあるので、そこも確かめる
+fn mul(a: Value, b: Value) -> Result<Value, VmError> {
+    let product = expect_int(a)?.checked_mul(expect_int(b)?);
+    int(product.ok_or(VmError::IntOverflow)?)
+}
+
+fn div(a: Value, b: Value) -> Result<Value, VmError> {
+    let quotient = expect_int(a)?.checked_div(expect_int(b)?);
+    int(quotient.ok_or(VmError::DivideByZero)?)
+}
+
+fn modulo(a: Value, b: Value) -> Result<Value, VmError> {
+    let remainder = expect_int(a)?.checked_rem(expect_int(b)?); 
+    int(remainder.ok_or(VmError::DivideByZero)?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,7 +240,7 @@ mod tests {
             Instr::JumpIfFalse { cond: 0, target: 1 },
             Instr::Return { src: 0 },
         ];
-        let (next_pc, _) = run(Function { name: "not_bool", code }, &[n(1)]);
+        let (next_pc, _) = run(Function { name: "not_bool".to_string(), code }, &[n(1)]);
         assert_eq!(next_pc, 0);
     }
 

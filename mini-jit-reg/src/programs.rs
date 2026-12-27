@@ -14,7 +14,7 @@ pub fn sum() -> Function {
         Jump { target: 3 },
         Return { src: 1 },                   // 8: ループを抜けた先
     ];
-    Function { name: "sum", code }
+    Function { name: "sum".to_string(), code }
 }
 
 // r0 = a, r1 = b
@@ -24,7 +24,7 @@ pub fn add() -> Function {
         Add { dst: 0, a: 0, b: 1 },
         Return { src: 0 },
     ];
-    Function { name: "add", code }
+    Function { name: "add".to_string(), code }
 }
 
 #[allow(dead_code)]
@@ -43,7 +43,7 @@ pub fn fib() -> Function {
         Add { dst: 3, a: 3, b: 4 },
         Return { src: 3 },
     ];
-    Function { name: "fib", code }
+    Function { name: "fib".to_string(), code }
 }
 
 #[allow(dead_code)]
@@ -53,5 +53,5 @@ pub fn forever() -> Function {
         Call { dst: 1, function: 0, first_arg: 1 },
         Return { src: 1 },
     ];
-    Function { name: "forever", code }
+    Function { name: "forever".to_string(), code }
 }
