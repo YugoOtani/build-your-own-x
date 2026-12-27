@@ -6,6 +6,9 @@ use std::fmt;
  * 下位ビットが01 => ヒープ上の値 (アドレス + 1)
  * 下位ビットが11 => 定数 (nil, true, false)
  * */ 
+
+pub const NOT_INT_BIT: u8 = 1;
+
 #[repr(transparent)]
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Value(u64);
@@ -37,7 +40,7 @@ impl Value {
             _ => None,
         }
     }
-    pub fn bits(self) -> u64 {
+    pub const fn bits(self) -> u64 {
         self.0
     }
 }

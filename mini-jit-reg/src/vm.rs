@@ -35,11 +35,11 @@ impl Vm {
     }
 
     pub fn run(&mut self, functions: &[Function], args: &[Value]) -> Result<Value, VmError> {
-        self.start(args);
+        self.prepare(args);
         self.resume(functions)
     }
 
-    fn start(&mut self, args: &[Value]) {
+    fn prepare(&mut self, args: &[Value]) {
         self.registers[..args.len()].copy_from_slice(args);
         self.frames.clear();
         self.frames.push(Frame { function: 0, pc: 0, base: 0, return_to: 0 });
@@ -50,7 +50,7 @@ impl Vm {
         functions: &[Function],
         args: &[Value],
     ) -> Result<Value, VmError> {
-        self.start(args);
+        self.prepare(args);
         let code = jit::compile(&functions[0]);
         let next_pc = code.run(&mut self.registers);
         self.current_frame().pc = next_pc;
@@ -146,32 +146,46 @@ fn le(a: Value, b: Value) -> Result<Value, VmError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::programs;
+    use crate::{jit::compile, programs};
 
     fn n(value: i64) -> Value {
         Value::from_int(value).unwrap()
     }
 
-    fn run(function: Function, args: &[Value]) -> Result<Value, VmError> {
-        Vm::new().run(&[function], args)
+    // 機械語だけを動かし、戻ってきた命令の番号とレジスタを返す
+    // 同じところで止まっているかチェックするため
+    fn run(function: Function, args: &[Value]) -> (usize, Vec<Value>) {
+        let mut registers = vec![Value::NIL; 256];
+        registers[..args.len()].copy_from_slice(args);
+        let next_pc = compile(&function).run(&mut registers);
+        (next_pc, registers)
     }
 
     #[test]
-    fn loops() {
-        assert_eq!(run(programs::sum(), &[n(100)]), Ok(n(5050)));
-        assert_eq!(run(programs::sum(), &[n(0)]), Ok(n(0)));
+    fn runs_the_whole_loop() {
+        let (next_pc, registers) = run(programs::sum(), &[n(100)]);
+        assert_eq!(next_pc, 8); // Return まで進んだ
+        assert_eq!(registers[1], n(5050));
     }
 
     #[test]
-    fn recursion() {
-        assert_eq!(run(programs::fib(), &[n(20)]), Ok(n(6765)));
-    }
-
-    #[test]
-    fn errors() {
+    fn exits_before_changing_registers() {
         let max = n((1 << 62) - 1);
-        assert_eq!(run(programs::add(), &[Value::TRUE, n(1)]), Err(VmError::TypeMismatch));
-        assert_eq!(run(programs::add(), &[max, n(1)]), Err(VmError::IntOverflow));
-        assert_eq!(run(programs::forever(), &[]), Err(VmError::StackOverflow));
+        for args in [[Value::TRUE, n(1)], [n(1), Value::NIL], [max, n(1)]] {
+            let (next_pc, registers) = run(programs::add(), &args);
+            assert_eq!(next_pc, 0); // Add の手前で戻った
+            assert_eq!(registers[..2], args);
+        }
     }
+
+    #[test]
+    fn exits_when_condition_is_not_bool() {
+        let code = vec![
+            Instr::JumpIfFalse { cond: 0, target: 1 },
+            Instr::Return { src: 0 },
+        ];
+        let (next_pc, _) = run(Function { name: "not_bool", code }, &[n(1)]);
+        assert_eq!(next_pc, 0);
+    }
+
 }

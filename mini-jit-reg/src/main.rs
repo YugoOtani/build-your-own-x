@@ -8,7 +8,8 @@ use value::Value;
 use vm::Vm;
 
 fn main() {
-    let two = Value::from_int(2).unwrap();
-    let three = Value::from_int(3).unwrap();
-    println!("{:?}", Vm::new().run_with_jit(&[programs::add()], &[two, three]));
+    let one = Value::from_int(1).unwrap();
+    let functions = [programs::add()];
+    println!("{:?}", Vm::new().run(&functions, &[Value::TRUE, one]));
+    println!("{:?}", Vm::new().run_with_jit(&functions, &[Value::TRUE, one]));
 }
