@@ -18,8 +18,8 @@ npm create vite@latest web -- --template vanilla-ts --no-interactive
 minixは、できあがったものを持ってきます。`web` と同じ階層に、`minix` フォルダを置きます。
 
 ```sh
-git clone --depth 1 https://github.com/YugoOtani/build-your-own-x.git tmp
-mv tmp/mini-react/minix . && rm -rf tmp
+git clone --depth 1 https://github.com/YugoOtani/mini-react.git tmp
+mv tmp/minix . && rm -rf tmp
 ```
 
 ## 3. いらないファイルを消し、道具を入れる
@@ -152,7 +152,7 @@ const added = 2; // [!code ++]
 実行結果の画像と時間は、ヘッドレスのChromeで実際に動かしたものです。画面のうち、その節の説明に関係のない行は、省いていることがあります。
 
 ::: info 補足：うまく動かないとき
-各ステップの完成したコードを、[GitHub](https://github.com/YugoOtani/build-your-own-x/tree/main/mini-react/handson)に置いてあります。ステップ8なら、`step-08` フォルダです。自分のコードと見比べてください。
+各ステップの完成したコードを、[GitHub](https://github.com/YugoOtani/mini-react/tree/main/handson)に置いてあります。ステップ8なら、`step-08` フォルダです。自分のコードと見比べてください。
 :::
 
 次へ：[ステップ1：createElement](./01-create-element)

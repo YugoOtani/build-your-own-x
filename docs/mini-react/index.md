@@ -8,7 +8,7 @@ React相当の小さなUIライブラリを、TypeScriptで1機能ずつ作っ�
 
 [はじめる](./steps/00-intro)
 
-各ステップの完成したコードは、[GitHub](https://github.com/YugoOtani/build-your-own-x/tree/main/mini-react/handson) に置いてあります。
+各ステップの完成したコードは、[GitHub](https://github.com/YugoOtani/mini-react/tree/main/handson) に置いてあります。
 
 ## 参考にしたもの
 
